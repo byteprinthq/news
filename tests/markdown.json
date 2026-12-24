@@ -1,0 +1,16 @@
+[
+  ["Hello", "<p>Hello</p>"],
+  ["One\nTwo\n\nThree", "<p>One<br>Two</p><p>Three</p>"],
+  ["**Bold** and *soft* and `code`", "<p><strong>Bold</strong> and <em>soft</em> and <code>code</code></p>"],
+  ["- one\n- two\n1. three\n2) four", "<ul><li>one</li><li>two</li></ul><ol><li>three</li><li>four</li></ol>"],
+  ["[Help](https://example.com/a?b=1&c=2)", "<p><a href=\"https://example.com/a?b=1&amp;c=2\" rel=\"noopener noreferrer nofollow\">Help</a></p>"],
+  ["[x](javascript:alert(1))", "<p>[x](javascript:alert(1))</p>"],
+  ["[x](data:text/html,1) [y](//example.com)", "<p>[x](data:text/html,1) [y](//example.com)</p>"],
+  ["<script>alert(1)</script>", "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>"],
+  ["**<img src=x onerror=alert(1)>**", "<p><strong>&lt;img src=x onerror=alert(1)&gt;</strong></p>"],
+  ["[a\"b](https://example.com/\"onclick=x)", "<p>[a&quot;b](https://example.com/&quot;onclick=x)</p>"],
+  ["2 * 3 * 4", "<p>2 * 3 * 4</p>"],
+  ["`**not bold**`", "<p><code>**not bold**</code></p>"],
+  ["مرحبا **بكم**", "<p>مرحبا <strong>بكم</strong></p>"],
+  ["  ", ""]
+]

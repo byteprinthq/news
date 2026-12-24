@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace News;
+
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
+use Pterodactyl\Events\Extensions\ExtensionRemoved;
+use Pterodactyl\Extensions\ExtensionProvider;
+
+final class NewsProvider extends ExtensionProvider
+{
+    public function boot(): void
+    {
+        $this->loadExtensionTranslations();
+        $this->loadExtensionViews();
+        // What the activity log says about notes. The panel reads its own words from files, so ours are files beside them.
+        $this->app->make('translation.loader')->addPath($this->extensionPath('resources', 'activity'));
+
+        $this->registerApiRoutes();
+        $this->registerRootRoutes($this->extensionPath('routes', 'root.php'));
+        $this->registerCommands([MinuteCommand::class, TidyCommand::class]);
+        $this->registerSchedule(function (Schedule $schedule): void {
+            // Inside the schedule: a command would start the whole panel every minute.
+            $schedule->call(MinuteCommand::now(...))->everyMinute()->name('news:minute')->withoutOverlapping(5);
+            $schedule->command('news:tidy')->dailyAt('04:20');
+        });
+
+        Event::listen(function (ExtensionRemoved $removed): void {
+            if ($removed->identifier === 'news') {
+                foreach (['days', 'nodes', 'people', 'letters', 'seen', 'updates', 'notes'] as $table) {
+                    Schema::dropIfExists("newsx_$table");
+                }
+                DB::table('migrations')->whereIn('migration', ['2026_12_23_000000_create_newsx_tables', '2026_12_23_100000_add_newsx_letter_state', '2026_12_23_200000_add_newsx_rung'])->delete();
+                Cache::forget('newsx:version');
+            }
+        });
+    }
+}

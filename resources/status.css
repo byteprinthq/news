@@ -1,0 +1,57 @@
+:root {
+    color-scheme: light dark;
+    --page: light-dark(#f4f5f7, #15181d);
+    --box: light-dark(#ffffff, #1d2128);
+    --line: light-dark(#d9dde3, #323843);
+    --ink: light-dark(#1b2027, #e8ebef);
+    --quiet: light-dark(#59626f, #a3adba);
+    --good: light-dark(#2f8f62, #4bb283);
+    --bad: light-dark(#cc4433, #ec6a56);
+    --work: light-dark(#b87708, #dfa032);
+    --info: light-dark(#2f6fc4, #6aa3ee);
+    --none: light-dark(#c3c9d1, #414957);
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--page); color: var(--ink); font: 1rem/1.55 system-ui, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', 'Noto Sans SC', sans-serif; overflow-wrap: anywhere; }
+main { max-inline-size: 46rem; margin-inline: auto; padding: 2.5rem 1rem; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--quiet); text-underline-offset: 3px; transition: text-decoration-color 150ms ease-out; }
+a:hover { text-decoration-color: currentColor; }
+a:focus-visible { outline: 2px solid var(--info); outline-offset: 3px; border-radius: 3px; }
+h1 { display: flex; align-items: baseline; gap: .75rem; margin-block: .75rem .5rem; font-size: clamp(1.5rem, 5vw, 2.125rem); line-height: 1.25; font-weight: 650; text-wrap: balance; }
+h2 { margin-block: 2.75rem .75rem; font-size: 1.125rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; }
+.name a { display: inline-flex; align-items: center; min-block-size: 2.5rem; font-weight: 600; text-decoration: none; }
+.intro { max-inline-size: 60ch; margin-block-end: .5rem; white-space: pre-line; }
+.quiet, .legend, footer { font-size: .875rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; flex: none; inline-size: .5rem; block-size: .5rem; margin-inline-end: .5rem; border-radius: 50%; background: var(--none); vertical-align: .08em; }
+h1 .dot { inline-size: .75rem; block-size: .75rem; margin: 0; }
+.dot.good { background: var(--good); } .dot.bad { background: var(--bad); } .dot.work { background: var(--work); } .dot.info { background: var(--info); }
+article, .node { padding: 1rem 1.125rem; background: var(--box); border: 1px solid var(--line); border-radius: .75rem; }
+article + article, .node + .node { margin-block-start: .75rem; }
+article:target { border-color: var(--info); }
+.state { font-size: .875rem; }
+article h3 { margin-block: .25rem; font-size: 1.0625rem; }
+.when { font-variant-numeric: tabular-nums; }
+.text { margin-block-start: .5rem; max-inline-size: 65ch; }
+.text > * + * { margin-block-start: .5rem; }
+.text ul, .text ol { padding-inline-start: 1.25rem; }
+code { padding: .1em .3em; border: 1px solid var(--line); border-radius: .3rem; font-size: .9em; }
+.steps { display: grid; gap: .75rem; margin-block: .75rem; padding: 0; list-style: none; }
+.steps li { padding-inline-start: .875rem; border-inline-start: 2px solid var(--line); }
+.steps .text { margin-block-start: .125rem; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin-block-start: .5rem; }
+.node { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem 1rem; }
+.node svg { grid-column: 1 / -1; display: block; inline-size: 100%; block-size: 2rem; margin-block-start: .375rem; }
+rect.good { fill: var(--good); } rect.bad { fill: var(--bad); } rect.work { fill: var(--work); } rect.none { fill: var(--none); }
+.scale { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: .5rem; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-block-start: .75rem; }
+.empty { margin-block-start: 2.5rem; }
+footer { margin-block-start: 3rem; padding-block-start: 1rem; border-block-start: 1px solid var(--line); }
+footer nav, footer p { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+footer a { display: inline-flex; align-items: center; min-block-size: 2.5rem; }
+footer a[aria-current] { color: var(--ink); text-decoration-color: var(--info); text-decoration-thickness: 2px; }
+@media (prefers-reduced-motion: reduce) { a { transition: none; } }
+/* A text in another language reads in its own direction, but starts on the side the page starts. */
+[dir='rtl'] [dir='ltr'] { text-align: right; }
+[dir='ltr'] [dir='rtl'] { text-align: left; }
+[dir] [dir] :is(ul, ol) { text-align: start; }

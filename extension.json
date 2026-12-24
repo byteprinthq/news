@@ -1,0 +1,26 @@
+{
+  "id": "news",
+  "name": "News",
+  "version": "1.0.0",
+  "author": "Zrzur",
+  "license": "PolyForm-Perimeter-1.0.0",
+  "icon": "art/icon.png",
+  "description": "Tell people about news, planned work and trouble where they look anyway, and show guests on a status page whether a node answers.",
+  "keywords": ["announcements", "status page", "maintenance", "incidents", "uptime"],
+  "provider": "News\\NewsProvider",
+  "autoload": { "News\\": "php/" },
+  "requires": { "panel": "^2.0", "php": "^8.4", "sdk": "^2.0" },
+  "routes": { "root": ["status"] },
+  "ui": {
+    "entry": "dist/client.js",
+    "mode": "native",
+    "prefix": "newsx",
+    "screens": [
+      { "id": "news", "area": "account", "path": "news", "nav": { "label": "News", "icon": "megaphone", "order": 30 } },
+      { "id": "desk", "area": "account", "path": "news-desk", "when": { "runtime": true }, "nav": { "label": "Write news", "icon": "square-pen", "order": 31 } },
+      { "id": "desk-note", "area": "account", "path": "news-desk/$note", "when": { "runtime": true } },
+      { "id": "admin", "area": "admin", "path": "news", "nav": { "label": "News", "icon": "megaphone", "order": 47 } },
+      { "id": "admin-note", "area": "admin", "path": "news/$note" }
+    ]
+  }
+}

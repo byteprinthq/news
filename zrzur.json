@@ -1,0 +1,7 @@
+{ "version": 1,
+  "kinds": [
+    { "id": "note", "group": "news", "for": ["person", "event"], "on": true, "mail": true },
+    { "id": "work", "group": "news", "for": ["person", "event"], "on": true, "mail": true },
+    { "id": "trouble", "group": "news", "for": ["person", "event"], "on": true, "mail": true },
+    { "id": "back", "group": "news", "for": ["person", "event"], "on": true, "mail": false }
+  ] }
