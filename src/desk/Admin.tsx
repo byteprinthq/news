@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PageContentBlock, PageHeading, useNavigationBlocker } from '@pterodactyl/sdk';
 import { useQuery } from '@tanstack/react-query';
 import { settingsQuery } from '../api';
@@ -7,22 +7,19 @@ import { useWords, whenWorded } from '../words';
 import Notes from './Notes';
 import SettingsForm from './Settings';
 import StatusForm from './Status';
+import { useAddress, sure } from '../step';
 
 const tabs = ['notes', 'status', 'settings'] as const;
-type Tab = (typeof tabs)[number];
 
 function Admin() {
     const { t, dir } = useWords();
-    const [tab, setTab] = useState<Tab>('notes');
+    const [asked, go] = useAddress('tab');
+    const tab = tabs.find((one) => one === asked) ?? 'notes';
     const [dirty, setDirty] = useState(false);
     const { data, error, refetch } = useQuery(settingsQuery);
-    useNavigationBlocker(dirty, { message: t('leave') });
+    useNavigationBlocker(dirty, { confirm: sure(t('leave')) });
 
-    const go = (next: Tab) => {
-        if (next === tab || (dirty && !confirm(t('leave')))) return;
-        setDirty(false);
-        setTab(next);
-    };
+    useEffect(() => setDirty(false), [tab]);
 
     return (
         <PageContentBlock title={t('title')}>

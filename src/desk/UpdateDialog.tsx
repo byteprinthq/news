@@ -34,7 +34,7 @@ export default function UpdateDialog({ id, onClose, onDone }: { id: number; onCl
     };
 
     return (
-        <Dialog open onClose={() => !busy && onClose()} title={t('update.add')}>
+        <Dialog open onClose={() => !busy && onClose()} title={t('update.add')} preventExternalClose={busy || Object.values(texts).some((one) => one?.trim())}>
             <div dir={dir} className='newsx-root newsx-dialog'>
                 <Choice name='newsx-step' label={t('update.state')} value={state} onChange={setState} options={steps.map((value) => ({ value, label: t(`step.${value}`) }))} />
                 <LanguageTabs id='newsx-update' value={tab} onChange={setTab} filled={(one) => !!texts[one]?.trim()} />

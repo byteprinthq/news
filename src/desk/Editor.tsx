@@ -9,6 +9,7 @@ import { LANGUAGES, OWN_NAMES, side, useWords, whenWorded, type Language } from 
 import { useArea } from './area';
 import Targets from './Targets';
 import UpdateDialog, { LanguageTabs } from './UpdateDialog';
+import { sure } from '../step';
 
 const kinds: Kind[] = ['info', 'work', 'trouble', 'good'];
 const places: Place[] = ['everywhere', 'list', 'nodes', 'eggs', 'servers', 'signin', 'admins'];
@@ -54,7 +55,7 @@ function Form({ start, note }: { start: Draft; note?: Note }) {
     const [busy, setBusy] = useState<'draft' | 'publish' | null>(null);
     const [telling, setTelling] = useState(false);
     const [leaving, setLeaving] = useState(false);
-    useNavigationBlocker(dirty && !leaving, { message: t('leave') });
+    useNavigationBlocker(dirty && !leaving, { confirm: sure(t('leave')) });
     useEffect(() => {
         if (leaving) void area.list();
         // Only once, after the page has let go of the question about unsaved work.

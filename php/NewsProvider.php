@@ -21,7 +21,10 @@ final class NewsProvider extends ExtensionProvider
         // What the activity log says about notes. The panel reads its own words from files, so ours are files beside them.
         $this->app->make('translation.loader')->addPath($this->extensionPath('resources', 'activity'));
 
-        $this->registerApiRoutes();
+        // Only for our own addresses: routes nobody asks for make every page of the panel slower.
+        if (OwnRoutes::needed($this->id())) {
+            $this->registerApiRoutes();
+        }
         $this->registerRootRoutes($this->extensionPath('routes', 'root.php'));
         $this->registerCommands([MinuteCommand::class, TidyCommand::class]);
         $this->registerSchedule(function (Schedule $schedule): void {

@@ -174,6 +174,12 @@ is in the panel's activity log.
   fails is tried three times, then the list of notes says how many were not delivered. If the panel stops in the very moment a letter leaves, it is not sent again.
 - On the sign-in page a closed note is remembered in that browser only.
 
+## With Plans
+
+With the extension [Plans](https://github.com/byteprinthq/plans) you can close News for some eggs or servers. Notes written for servers, nodes or eggs are then not
+shown beside these servers in the list or on their pages; on the page News they can still be read. Notes for everybody are shown as before. Without Plans nothing
+changes.
+
 ## What leaves your panel
 
 Emails, through the mail settings of the panel and only for notes where you switched them on. Otherwise nothing: the extension talks to your own nodes only. The key of a node goes along, as with every question of the panel, so its certificate is always checked: a node

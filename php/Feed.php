@@ -17,6 +17,12 @@ final class Feed
     /** @var Collection<int, object{id: int, uuidShort: string, node_id: int, egg_id: int}>|null */
     private ?Collection $servers = null;
 
+    /** @var Collection<string, object{id: int, uuidShort: string, node_id: int, egg_id: int}>|null */
+    private ?Collection $named = null;
+
+    /** @var array<string, bool> */
+    private array $open = [];
+
     public function __construct(private readonly User $user, private readonly string $language) {}
 
     /** @return Collection<int, Note> published notes that are not over, with their updates */
@@ -53,6 +59,8 @@ final class Feed
             if ($servers === null) {
                 continue;
             }
+            // The note stays, and can be read on the page News: only its place at a server goes.
+            $servers = array_values(array_filter($servers, fn (string $short): bool => $this->open($short, $extra)));
             $one = $this->show($note, $seen[$note->id] ?? null) + ['servers' => $servers];
             if ($one['closed'] === false) {
                 $shown[] = $one;
@@ -167,6 +175,15 @@ final class Feed
         return $this->servers ??= DB::table('servers')->select(['id', 'uuidShort', 'node_id', 'egg_id'])
             ->where(fn ($query) => $query->where('owner_id', $this->user->id)->orWhereIn('id', DB::table('subusers')->select('server_id')->where('user_id', $this->user->id)))
             ->limit(5000)->get();
+    }
+
+    /** Whether the extension Plans leaves News open on this server. */
+    private function open(string $short, ?object $extra): bool
+    {
+        $this->named ??= $this->servers()->keyBy('uuidShort');
+
+        return $this->open[$short] ??= ($row = $extra?->uuidShort === $short ? $extra : $this->named->get($short)) === null
+            || Allowed::open((new Server)->forceFill(['id' => $row->id, 'egg_id' => $row->egg_id]));
     }
 
     /** The server on the screen, which an administrator may look at without owning it. */
