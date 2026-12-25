@@ -12,5 +12,6 @@ return [
     'more' => 'Mehr erfahren',
     'why' => 'Du bekommst diese E-Mail, weil sie :app oder einen Server betrifft, den du nutzt. Abschalten kannst du sie unter Neuigkeiten: :url',
     'bye' => 'Viele Grüße',
+    'rights' => 'Alle Rechte vorbehalten.',
     'link' => 'Falls der Knopf nicht geht, kopiere diese Adresse in deinen Browser:',
 ];

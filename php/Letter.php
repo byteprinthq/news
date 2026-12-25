@@ -42,7 +42,7 @@ final class Letter extends Notification
             'introLines' => array_values(array_filter([$kind, $when, new HtmlString(Markdown::html($words['text']))])),
             'outroLines' => [$why], 'actionText' => $button, 'actionUrl' => $url,
         ])->render();
-        $html = str_replace('Regards,', e($say('bye')), $html);
+        $html = str_replace(['Regards,', 'All rights reserved.'], [e($say('bye')), e($say('rights'))], $html);
         $html = (string) preg_replace_callback('/If you[’\']re having trouble clicking the ".*?" button,\s+copy and paste the URL below into your web browser:/us', fn (): string => e($say('link')), $html);
         if ($this->language === 'ar') {
             $html = str_replace(['<html>', 'text-align: left'], ['<html dir="rtl" lang="ar">', 'text-align: right'], $html);

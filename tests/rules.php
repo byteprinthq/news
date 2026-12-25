@@ -174,8 +174,10 @@ try {
         return $say === null ? throw new Illuminate\Http\Client\ConnectionException('nobody') : Http::response(['version' => 'x'], $say);
     });
     $nodes = [$node];
-    foreach ([2, 3, 4, 5] as $n) { $one = $node->replicate(); $one->forceFill(['uuid' => (string) Str::uuid(), 'name' => "News node $tag $n", 'daemon_token_id' => Str::random(16), 'daemonListen' => 9000 + $n])->save(); $nodes[] = $one; }
-    $node->forceFill(['daemonListen' => 9001])->save();
+    // Ports no other node of this panel has, or their silence would count as ours.
+    $taken = Node::query()->pluck('daemonListen')->all(); for ($gate = 9000; array_intersect(range($gate + 1, $gate + 5), $taken) !== []; $gate += 10);
+    foreach ([2, 3, 4, 5] as $n) { $one = $node->replicate(); $one->forceFill(['uuid' => (string) Str::uuid(), 'name' => "News node $tag $n", 'daemon_token_id' => Str::random(16), 'daemonListen' => $gate + $n])->save(); $nodes[] = $one; }
+    $node->forceFill(['daemonListen' => $gate + 1])->save();
     $clear = function () use (&$says, $nodes, $last): void {
         $says = []; Note::query()->where('id', '>', $last)->where('auto', true)->delete();
         DB::table('newsx_nodes')->update(['answers' => null, 'minute' => 0, 'row' => 0]); DB::table('newsx_days')->whereIn('node_id', array_map(fn (Node $one): int => $one->id, $nodes))->delete();
@@ -189,7 +191,7 @@ try {
     $see('one minute counts once', [1, 0], $days($node));
     $see('the certificate is always checked', [true], array_values(array_unique($verify)));
     foreach ([200 => true, 204 => true, 301 => false, 401 => false, 403 => false, 404 => false, 500 => false, 503 => false] as $code => $good) {
-        $clear(); $says = [9001 => $code]; (new Measure)->run($now); $see("$code is an answer", $good ? [1, 0] : [0, 1], $days($node));
+        $clear(); $says = [$gate + 1 => $code]; (new Measure)->run($now); $see("$code is an answer", $good ? [1, 0] : [0, 1], $days($node));
     }
     // Somebody else checks while we wait for the nodes
     $clear(); $during = fn () => (new Measure)->run($now); (new Measure)->run($now);
@@ -203,7 +205,7 @@ try {
     $see('the others count', [1, 0], $days($node));
 
     // One node stops: a note by itself, and its end
-    $clear(); $says = [9001 => null]; (new Measure)->run($now); $see('not at once', 0, $auto()->count());
+    $clear(); $says = [$gate + 1 => null]; (new Measure)->run($now); $see('not at once', 0, $auto()->count());
     $minutes(1, 3); $see('one note by itself', 1, $auto()->count());
     $note = $auto()->first();
     $see('with the chosen name', ['Vienna <1>: does not answer', true, 7, false], [$note->texts['en']['title'], $note->published, count($note->texts), $note->status]);
@@ -213,7 +215,7 @@ try {
     // Drafts of the panel: gone when the node is back and nobody used them, marked when somebody did
     Options::save(['auto' => 'draft'] + Options::all());
     foreach (['unused' => 0, 'used' => 1] as $how => $left) {
-        $clear(); $minutes(0, 0); $says = [9001 => null]; $minutes(1, 4); $row = $ask($admin, 'GET', $d)[1]['notes'][0];
+        $clear(); $minutes(0, 0); $says = [$gate + 1 => null]; $minutes(1, 4); $row = $ask($admin, 'GET', $d)[1]['notes'][0];
         $see("draft $how", ['draft', true, true, false], [$row['state'], $row['auto'], $row['unused'], $row['solved']]);
         if ($how === 'used') { $full = $ask($admin, 'GET', "$d/{$row['id']}")[1]; $ask($admin, 'PUT', "$d/{$row['id']}", ['published' => false] + $full); $see('no longer unused', false, $ask($admin, 'GET', $d)[1]['notes'][0]['unused']); }
         $says = []; $minutes(5, 7); $see("draft $how, node back", [$left, $left ? true : null], [$auto()->count(), $auto()->first()?->solved_at === null ? null : true]);
@@ -222,17 +224,17 @@ try {
     $minutes(0, 2); $see('an old solved draft goes too', false, Note::query()->whereKey($stale->id)->exists());
     Options::save(['auto' => 'publish'] + Options::all());
     // All stop at once: perhaps it is us
-    $clear(); $minutes(0, 0); foreach ([9001, 9002, 9003, 9004] as $port) { $says[$port] = null; } $others = Node::query()->whereNotIn('id', array_map(fn (Node $one): int => $one->id, $nodes))->pluck('daemonListen')->all(); foreach ($others as $port) { $says[$port] = null; }
+    $clear(); $minutes(0, 0); foreach ([$gate + 1, $gate + 2, $gate + 3, $gate + 4] as $port) { $says[$port] = null; } $others = Node::query()->whereNotIn('id', array_map(fn (Node $one): int => $one->id, $nodes))->pluck('daemonListen')->all(); foreach ($others as $port) { $says[$port] = null; }
     $minutes(1, 5); $see('all at once: one draft', [1, false, true, 'Nearly no node answers'], [$auto()->count(), $auto()->first()?->published, $auto()->first()?->blind, $auto()->first()?->texts['en']['title']]);
     $see('and nobody reads it', false, str_contains(json_encode($ask($person, 'GET', "$c/now")[1]), 'Nearly no node'));
-    $says = [9002 => null]; $minutes(6, 6);
+    $says = [$gate + 2 => null]; $minutes(6, 6);
     $see('the panel sees again: the one still away is told', [1, true, [$nodes[1]->id]], [$auto()->count(), $auto()->first()?->published, $auto()->first()?->targets]);
     // One was away long before, and one of several is no reason to doubt ourselves
     $see('blind', [false, false, true, true, false, true], [Auto::isBlind(1, 1), Auto::isBlind(1, 2), Auto::isBlind(2, 2), Auto::isBlind(4, 5), Auto::isBlind(3, 5), Auto::isBlind(80, 100)]);
     // Planned work
     $clear(); $ask($admin, 'POST', $d, $body(['kind' => 'work', 'place' => 'nodes', 'targets' => [$node->id], 'starts_at' => $now->toAtomString(), 'ends_at' => $now->addHours(3)->toAtomString()]));
     $see('work is known', true, in_array($node->id, Measure::underWork($now->addHour()), true));
-    $says = [9001 => null]; $minutes(0, 4);
+    $says = [$gate + 1 => null]; $minutes(0, 4);
     $see('no note during work', 0, $auto()->count());
     $see('work is not missed', [5, 0], [(int) DB::table('newsx_days')->where('node_id', $node->id)->sum('work'), (int) DB::table('newsx_days')->where('node_id', $node->id)->sum('bad')]);
 
@@ -257,6 +259,8 @@ try {
 
     // A writer is no administrator: every route of the desk, for a note of administrators and for servers of others
     $writer = $person; $ask($admin, 'POST', "$s/writers", ['who' => "news-person-$tag"]);
+    $door = DB::table('allocations')->insertGetId(['node_id' => $node->id, 'ip' => '127.0.0.9', 'port' => 9999]);
+    $other = $server->replicate(); $other->forceFill(['uuid' => $uuid = (string) Str::uuid(), 'uuidShort' => substr($uuid, 0, 8), 'external_id' => null, 'name' => "News server $tag of others", 'owner_id' => $stranger->id, 'allocation_id' => $door, 'egg_id' => Pterodactyl\Models\Egg::query()->whereKeyNot($server->egg_id)->value('id')])->saveQuietly();
     $foreign = Server::query()->whereKeyNot($server->id)->where('owner_id', '!=', $person->id)->where('egg_id', '!=', $server->egg_id)->first();
     $notes = ['admins' => $one, 'node of others' => $make('Foreign', ['place' => 'nodes', 'targets' => [$nodes[1]->id]]), 'own and foreign' => $make('Foreign', ['place' => 'nodes', 'targets' => [$node->id, $nodes[1]->id]])];
     $see('foreign egg and server in the test', true, $foreign !== null);
@@ -367,6 +371,8 @@ try {
     // Solved before anybody was written to
     $fourth = $mail(['kind' => 'trouble']); Desk::add(Note::query()->findOrFail($fourth), 'solved', []); (new Letters)->run(); $see('solved before the list', 0, $letters($fourth)->count());
     $see('letter', 'Mail', (new Letter($first, 'ar'))->toMail()->subject);
+    $html = (string) (new Letter($first, 'ar'))->toMail()->view['html'];
+    $see('letter: no English words of the panel at its foot', [], array_values(array_filter(['Regards,', 'All rights reserved.', 'having trouble clicking'], fn (string $words): bool => str_contains($html, $words))));
 
     // The end of a note
     $id = $ask($admin, 'POST', $d, $body())[1]['id'];
@@ -379,6 +385,7 @@ try {
 } finally {
     Time::setTestNow(); Illuminate\Support\Carbon::setTestNow();
     Note::query()->where('id', '>', $last)->delete();
+    DB::table('servers')->where('name', "News server $tag of others")->delete(); DB::table('allocations')->where('node_id', $node->id)->where('ip', '127.0.0.9')->delete();
     DB::table('newsx_nodes')->delete(); DB::table('newsx_nodes')->insert($rows);
     DB::table('newsx_days')->whereIn('node_id', Node::query()->where('name', 'like', "News node $tag%")->select('id'))->delete(); DB::table('nodes')->where('name', 'like', "News node $tag %")->delete();
     DB::table('subusers')->where('user_id', $stranger->id)->delete();

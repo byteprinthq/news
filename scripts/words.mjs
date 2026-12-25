@@ -34,9 +34,6 @@ for (const group of readdirSync(`${base}/en`)) {
     }
 }
 const english = read(`${base}/en/ui.php`);
-// What people read when no word can be loaded.
-const spare = JSON.parse(readFileSync('src/english.json', 'utf8'));
-for (const key of new Set([...english.keys(), ...Object.keys(spare)])) if (english.get(key)?.replaceAll("\\'", "'") !== spare[key]) problems.push(`src/english.json: ${key} differs from en/ui.php`);
 for (const file of readdirSync('src', { recursive: true }).filter((name) => /\.tsx?$/.test(name))) {
     for (const [, key] of readFileSync(`src/${file}`, 'utf8').matchAll(/\bt\('([\w.]+)'/g)) if (!english.has(key) && !english.has(`${key}_one`)) problems.push(`src/${file}: ${key} is in no language`);
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- The line at the foot of an email that says who holds the rights is in the reader's language too
+- Pages stand sooner: the words are part of the page and no longer asked for at the panel
+
 ## 1.0.2
 
 - Each tab has its own address: the browser's back button goes one tab back, and a reload stays where one was.
