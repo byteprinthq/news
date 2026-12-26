@@ -25,6 +25,12 @@ final class Options
         return array_intersect_key(is_array($kept) ? $kept : [], self::defaults()) + self::defaults();
     }
 
+    /** Whether somebody ever pressed Save in the settings. */
+    public static function saved(): bool
+    {
+        return is_array((new ExtensionSettings('news'))->get('options'));
+    }
+
     public static function get(string $key): mixed
     {
         return self::all()[$key];

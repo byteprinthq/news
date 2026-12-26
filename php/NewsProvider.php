@@ -29,8 +29,9 @@ final class NewsProvider extends ExtensionProvider
         $this->registerCommands([MinuteCommand::class, TidyCommand::class]);
         $this->registerSchedule(function (Schedule $schedule): void {
             // Inside the schedule: a command would start the whole panel every minute.
-            $schedule->call(MinuteCommand::now(...))->everyMinute()->name('news:minute')->withoutOverlapping(5);
-            $schedule->command('news:tidy')->dailyAt('04:20');
+            // Each job asks one small question first: a panel that does not use News runs nothing.
+            $schedule->call(MinuteCommand::minute(...))->everyMinute()->name('news:minute')->withoutOverlapping(5)->when(MinuteCommand::waits(...));
+            $schedule->call(TidyCommand::now(...))->dailyAt('04:20')->name('news:tidy')->when(TidyCommand::waits(...));
         });
 
         Event::listen(function (ExtensionRemoved $removed): void {

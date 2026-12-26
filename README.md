@@ -114,7 +114,10 @@ People the owner names get the page Write news.
 You need Pterodactyl v2 and [byp](https://github.com/byteprinthq/byteprint). Without byp: take the `.byp` file from the newest release, rename it to
 `.pteroext` and upload it under Admin, Extensions.
 
-The panel's scheduler has to run (it does in the panel's own Docker image). Emails need the queue worker and the mail settings of the panel.
+The panel's scheduler has to run (it does in the panel's own Docker image). Its queue worker asks the nodes. Emails need it too, and the mail settings of the panel.
+
+Until News is in use it runs nothing on that schedule: the nodes are asked once there is a note, or once the settings were saved, a writer was added or a node
+was chosen for the status page.
 
 ## Settings
 

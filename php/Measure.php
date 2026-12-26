@@ -22,13 +22,13 @@ final class Measure
     /** So many answers in a row and a node counts as back. */
     private const int BACK = 2;
 
-    public function run(?CarbonImmutable $now = null): void
+    public function run(?CarbonImmutable $now = null, ?float $until = null): void
     {
-        // The schedule and a check by hand at the same time are one check.
-        Cache::lock('newsx:measure', 300)->get(fn () => $this->measure($now));
+        // The queue and a check by hand at the same time are one check.
+        Cache::lock('newsx:measure', 300)->get(fn () => $this->measure($now, $until ?? INF));
     }
 
-    private function measure(?CarbonImmutable $now): void
+    private function measure(?CarbonImmutable $now, float $until): void
     {
         $options = Options::all();
         if (! $options['page'] && $options['auto'] === 'off') {
@@ -43,7 +43,10 @@ final class Measure
         if ($nodes->isEmpty()) {
             return;
         }
-        $answers = $this->ask($nodes);
+        // Longest not asked first: what one run has no time for, the next begins with.
+        $nodes = $nodes->sortBy(fn (Node $node): int => (int) ($known[$node->id]->minute ?? 0));
+        $answers = $this->ask($nodes, $until);
+        $nodes = $nodes->intersectByKeys($answers);
         $work = self::underWork($now);
         $day = $now->setTimezone(config()->string('app.timezone', 'UTC'))->toDateString();
         foreach ($nodes as $id => $node) {
@@ -96,10 +99,13 @@ final class Measure
      * @param  Collection<int, Node>  $nodes
      * @return array<int, bool>
      */
-    private function ask(Collection $nodes): array
+    private function ask(Collection $nodes, float $until): array
     {
         $found = [];
         foreach ($nodes->chunk(25) as $some) {
+            if (microtime(true) > $until) {
+                break;
+            }
             $said = Http::pool(fn (Pool $pool): array => $some->map(fn (Node $node) => $pool->as((string) $node->id)
                 ->withToken($node->getDecryptedKey())->acceptJson()->timeout(5)->connectTimeout(3)
                 ->withOptions(['verify' => true, 'allow_redirects' => false])->get($node->getConnectionAddress().'/api/system'))->all());

@@ -17,7 +17,20 @@ final class TidyCommand extends Command
 
     protected $description = 'Removes measurements older than 90 days and what belongs to accounts and nodes that are gone.';
 
+    public static function waits(): bool
+    {
+        return (bool) rescue(fn (): bool => collect(['newsx_days', 'newsx_nodes', 'newsx_letters', 'newsx_seen', 'newsx_people'])->contains(fn (string $table): bool => DB::table($table)->exists()), false);
+    }
+
     public function handle(): int
+    {
+        self::now();
+
+        return self::SUCCESS;
+    }
+
+    /** Inside the schedule: a command would start the whole panel. */
+    public static function now(): void
     {
         Measure::tidy();
         foreach (['sent_at', 'failed_at'] as $key) {
@@ -26,7 +39,5 @@ final class TidyCommand extends Command
         foreach (['newsx_seen', 'newsx_people', 'newsx_letters'] as $table) {
             DB::table($table)->whereNotIn('user_id', User::query()->select('id'))->delete();
         }
-
-        return self::SUCCESS;
     }
 }

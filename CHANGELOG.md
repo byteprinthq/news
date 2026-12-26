@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- Quieter in the background: a panel where News is not used runs nothing on the schedule. News is in use as soon as there is a note, or once the settings were saved, a writer was added or a node was chosen for the status page. Where nobody did any of this, the nodes are no longer watched until the settings are saved once: without that, no drafts are written for nodes that stop answering
+- The nodes are asked in the queue of the panel, no longer inside its schedule: a node that is slow no longer holds up the schedules of the servers
+- The nightly tidying no longer starts a second program
+
 ## 1.0.3
 
 - The line at the foot of an email that says who holds the rights is in the reader's language too
