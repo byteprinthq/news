@@ -56,4 +56,49 @@ return [
     'language' => 'Idioma',
     'panel' => 'Ir al panel',
     'empty' => 'No hay nada que contar.',
+    'box' => [
+        'open' => 'Página de estado',
+        'more' => 'Más: :count',
+    ],
+    'guest' => [
+        'head' => 'Recibirlo por correo',
+        'email' => 'Tu dirección de correo',
+        'ask' => 'Enviarme correos',
+        'about' => 'Primero recibes un enlace y solo tras aceptar te llegan correos. Cada uno lleva un enlace para dejarlos.',
+        'back' => 'A la página de estado',
+        'sent' => [
+            'title' => 'Mira tu buzón',
+            'text' => 'Si esta dirección puede recibir nuestros correos, un enlace está en camino. Ábrelo en 48 horas. ¿No llegó nada? Mira en el correo no deseado o inténtalo de nuevo en una hora.',
+        ],
+        'wrong' => [
+            'title' => 'Esto no es una dirección de correo',
+            'text' => 'Vuelve atrás y revísala, por favor.',
+        ],
+        'busy' => [
+            'title' => 'Demasiadas a la vez',
+            'text' => 'Inténtalo de nuevo en una hora.',
+        ],
+        'confirm' => [
+            'title' => '¿Quieres estos correos?',
+            'text' => 'Recibirás los avisos de :name: problemas, trabajos previstos y otras notas de la página de estado.',
+            'button' => 'Sí, envíenlos',
+        ],
+        'confirmed' => [
+            'title' => 'Ya recibes los correos',
+            'text' => 'A partir del próximo aviso. El enlace al final de cada correo lo termina.',
+        ],
+        'end' => [
+            'title' => '¿No más correos?',
+            'text' => 'Tu dirección se borra entonces de aquí.',
+            'button' => 'Dejar los correos',
+        ],
+        'ended' => [
+            'title' => 'Terminado',
+            'text' => 'No recibirás más correos y tu dirección está borrada.',
+        ],
+        'gone' => [
+            'title' => 'Este enlace ya no vale',
+            'text' => 'Tiene más de 48 horas o la dirección ya no está en la lista. Entonces no se le envían correos.',
+        ],
+    ],
 ];

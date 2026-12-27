@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Button, Dialog, http, httpErrorToHuman, toast } from '@pterodactyl/sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base, deskQuery, type Row } from '../api';
-import { Dot, Span, Time, tone } from '../NoteCard';
+import { Countdown } from '../Countdown';
+import { Dot, Labels, Span, Time, tone } from '../NoteCard';
 import { Pending, Tabs } from '../parts';
+import { mark } from '../mark';
 import { side, useWords } from '../words';
 import { useArea } from './area';
 import UpdateDialog from './UpdateDialog';
@@ -53,14 +55,14 @@ export default function Notes() {
 }
 
 function NoteRow({ row }: { row: Row }) {
-    const { t, language } = useWords();
+    const { t, language, dir } = useWords();
     const comma = language === 'ar' ? '، ' : language === 'zh-Hans' ? '，' : ', ';
     const area = useArea();
     const client = useQueryClient();
     const [asking, setAsking] = useState<'end' | 'remove' | null>(null);
     const [telling, setTelling] = useState(false);
     const [busy, setBusy] = useState(false);
-    const many = row.place === 'nodes' || row.place === 'eggs' || row.place === 'servers';
+    const many = row.place === 'nodes' || row.place === 'eggs' || row.place === 'servers' || row.place === 'people';
 
     const act = async () => {
         setBusy(true);
@@ -83,6 +85,7 @@ function NoteRow({ row }: { row: Row }) {
                 <p className='newsx-meaning'>
                     <Dot tone={row.state === 'draft' ? 'quiet' : tone({ kind: row.kind, solved: row.solved, over: row.state === 'over' })} />
                     <span>{t(`state.${row.state}`)}</span>
+                    <Labels tags={row.tags} />
                     {row.auto && <span className='newsx-quiet'>{t('desk.auto')}</span>}
                     {row.auto && row.state === 'draft' && (row.solved || row.unused) && <span className='newsx-quiet'>{t(row.solved ? 'desk.auto_back' : 'desk.auto_unused')}</span>}
                 </p>
@@ -101,6 +104,7 @@ function NoteRow({ row }: { row: Row }) {
                             {many && ` (${row.targets})`}
                             {row.signin && row.place !== 'signin' && `${comma}${t('desk.signin')}`}
                             {row.status && `${comma}${t('desk.status')}`}
+                            {row.loud !== 'no' && `${comma}${t(`loud.${row.loud}`)}`}
                         </dd>
                     </div>
                     {(row.start || row.end || (row.state !== 'over' && !row.solved)) && (
@@ -109,7 +113,8 @@ function NoteRow({ row }: { row: Row }) {
                             <dd>
                                 {row.start && row.end ? <Span start={row.start} end={row.end} /> : row.start ? <>{t('desk.from')} <Time at={row.start} /></> : row.end ? <>{t('desk.until')} <Time at={row.end} /></> : null}
                                 {!row.end && !row.solved && `${row.start ? comma : ''}${t(row.auto && row.state !== 'draft' ? 'desk.auto_end' : 'desk.no_end')}`}
-                                {row.repeat !== 'none' && `${comma}${t(`repeat.${row.repeat}`)}`}
+                                {row.repeat !== 'none' && `${comma}${t(`repeat.${row.repeat}`)}`}{' '}
+                                <Countdown note={{ kind: row.kind, start: row.start, end: row.end, over: row.state === 'over' || row.state === 'draft' }} />
                             </dd>
                         </div>
                     )}
@@ -150,7 +155,7 @@ function NoteRow({ row }: { row: Row }) {
                 )}
             </div>
             <Dialog open={asking !== null} onClose={() => !busy && setAsking(null)} title={t(asking === 'remove' ? 'desk.ask_remove' : 'desk.ask_end')}>
-                <div className='newsx-root newsx-dialog'>
+                <div ref={mark} dir={dir} className='newsx-root newsx-dialog'>
                     <p>{t(asking === 'remove' ? 'desk.ask_remove_more' : 'desk.ask_end_more')}</p>
                     <div className='newsx-buttons'>
                         <Button isSecondary disabled={busy} onClick={() => setAsking(null)}>

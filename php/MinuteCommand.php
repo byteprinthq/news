@@ -14,7 +14,7 @@ final class MinuteCommand extends Command
 {
     protected $signature = 'news:minute';
 
-    protected $description = 'Asks the nodes whether they answer, and sends the letters that are due.';
+    protected $description = 'Asks the nodes and everything else on the status page whether they answer, and sends the letters that are due.';
 
     public function handle(): int
     {
@@ -36,7 +36,7 @@ final class MinuteCommand extends Command
             $options = Options::all();
 
             return ($options['page'] || $options['auto'] !== 'off')
-                && (Options::saved() || DB::table('newsx_people')->where('writer', true)->exists() || DB::table('newsx_nodes')->where('shown', true)->exists());
+                && (Options::saved() || DB::table('newsx_people')->where('writer', true)->exists() || DB::table('newsx_nodes')->where('shown', true)->exists() || DB::table('newsx_checks')->exists());
         }, false);
     }
 
@@ -48,6 +48,9 @@ final class MinuteCommand extends Command
             if ($options['page'] || $options['auto'] !== 'off') {
                 Round::dispatch();
             }
+            if (Look::waits()) {
+                Looks::dispatch();
+            }
         });
         rescue(fn () => (new Letters)->run());
         rescue(fn () => (new Ring)->run());
@@ -57,6 +60,7 @@ final class MinuteCommand extends Command
     public static function now(): void
     {
         rescue(fn () => (new Measure)->run());
+        rescue(fn () => (new Look)->run());
         rescue(fn () => (new Letters)->run());
         rescue(fn () => (new Ring)->run());
     }

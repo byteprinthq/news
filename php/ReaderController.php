@@ -28,7 +28,7 @@ final class ReaderController
     {
         return new JsonResponse($this->feed($request)->all(max(1, min(500, $request->integer('page', 1)))) + [
             'mail' => ! DB::table('newsx_people')->where('user_id', $request->user()->id)->where('no_mail', true)->exists(),
-            'page' => Options::get('page') ? url('/status') : null,
+            'page' => Options::get('page') ? Address::page() : null,
         ]);
     }
 
@@ -46,6 +46,17 @@ final class ReaderController
         abort_unless($feed->canSee($note), 404);
         abort_unless($note->closable, 409, Words::say('ui', 'wrong.not_closable', $request->user()->language));
         $feed->markSeen([$note->id], true);
+
+        return response()->noContent();
+    }
+
+    /** The louder kind was read. Whoever may hide the note has hidden it with that; else it goes on as the quiet line. */
+    public function heard(Request $request, int $note): Response
+    {
+        $note = Note::query()->findOrFail($note);
+        $feed = $this->feed($request);
+        abort_unless($feed->canSee($note), 404);
+        $feed->markSeen([$note->id], $note->closable, true);
 
         return response()->noContent();
     }

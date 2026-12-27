@@ -53,6 +53,12 @@ final class Desk
         return $reach === null || in_array($place, Note::PUBLIC, true) || (isset($reach[$place]) && array_diff($targets, $reach[$place]) === []);
     }
 
+    /** What was written to chosen people is read by them and by whoever wrote it. Nobody else, no other administrator either. */
+    public static function maySee(User $user, ?array $reach, Note $note): bool
+    {
+        return $note->isForPeople() ? $user->root_admin && $note->author_id === (int) $user->id : self::inReach($reach, $note->place, $note->targets);
+    }
+
     /** Everything that was put aside for reading is read anew. */
     public static function changed(): void
     {
@@ -69,7 +75,7 @@ final class Desk
     {
         $version = Cache::get('newsx:version', '0');
 
-        return Cache::remember("newsx:$version:$name", $seconds, $make);
+        return Cache::remember("newsx:2:$version:$name", $seconds, $make);
     }
 
     /** @param array<string, mixed> $input */
@@ -77,13 +83,31 @@ final class Desk
     {
         $clean = self::check($input, $note, self::reach($author));
         $was = $note->published;
+        $people = $note->exists && $note->isForPeople();
         $note->fill($clean);
         $note->author_id ??= $author->id;
+        if ($note->isForPeople()) {
+            $note->author_id = $author->id;
+            // Said already, for News 1.0: it would tell everybody.
+            $note->rung_at ??= CarbonImmutable::now();
+            $note->rung_back_at ??= CarbonImmutable::now();
+        } elseif ($people) {
+            [$note->rung_at, $note->rung_back_at] = [null, null];
+        }
         $note->blind = false;
         if ($note->published && ! $was) {
             $note->changed_at = CarbonImmutable::now();
         }
-        $note->save();
+        DB::transaction(function () use ($note, $people): void {
+            $note->save();
+            if ($people !== $note->isForPeople()) {
+                Update::query()->where('note_id', $note->id)->get()->each(fn (Update $one) => $one->update(Update::folded($one->texts, $note)));
+            }
+            DB::table('newsx_to')->where('note_id', $note->id)->delete();
+            if ($note->isForPeople()) {
+                DB::table('newsx_to')->insert(array_map(fn (int $id): array => ['user_id' => $id, 'note_id' => $note->id], $note->targets));
+            }
+        });
         self::changed();
 
         return $note;
@@ -106,7 +130,7 @@ final class Desk
     {
         $now = CarbonImmutable::now();
         $update = DB::transaction(function () use ($note, $state, $texts, $now): Update {
-            $update = Update::query()->create(['note_id' => $note->id, 'state' => $state, 'texts' => $texts, 'created_at' => $now]);
+            $update = Update::query()->create(['note_id' => $note->id, 'state' => $state, 'created_at' => $now] + Update::folded($texts, $note));
             $note->changed_at = $now;
             $note->blind = false;
             if ($state === 'solved') {
@@ -156,6 +180,11 @@ final class Desk
             'ahead' => ['required', 'integer', 'between:0,720'],
             'repeat' => ['required', Rule::in(Times::REPEATS)],
             'repeat_until' => ['nullable', 'date', 'before:2100-01-01'],
+            'loud' => ['sometimes', Rule::in(Note::LOUD)],
+            'tags' => ['sometimes', 'array', 'max:3'],
+            'tags.*' => ['nullable', 'string', 'max:30'],
+            'checks' => ['sometimes', 'array', 'max:'.Checks::MOST],
+            'checks.*' => ['integer', 'distinct'],
             'zone' => ['required', 'string', Rule::in(timezone_identifiers_list(\DateTimeZone::ALL_WITH_BC))],
         ])->validate();
 
@@ -203,14 +232,14 @@ final class Desk
         }
 
         $clean['targets'] = array_values(array_unique(array_map(intval(...), $clean['targets'])));
-        $model = ['nodes' => Node::class, 'eggs' => Egg::class, 'servers' => Server::class][$clean['place']] ?? null;
+        $model = ['nodes' => Node::class, 'eggs' => Egg::class, 'servers' => Server::class, 'people' => User::class][$clean['place']] ?? null;
         if ($model === null) {
             $clean['targets'] = [];
         } elseif ($clean['targets'] === [] || $model::query()->whereKey($clean['targets'])->count() !== count($clean['targets'])) {
             $wrong['targets'] = 'required';
         }
         if (! self::inReach($reach, $clean['place'], $clean['targets'])) {
-            $wrong[$clean['place'] === 'admins' ? 'place' : 'targets'] = 'unfit';
+            $wrong[in_array($clean['place'], ['admins', 'people'], true) ? 'place' : 'targets'] = 'unfit';
         }
         if ($wrong !== []) {
             throw ValidationException::withMessages($wrong);
@@ -224,8 +253,20 @@ final class Desk
             [$clean['signin'], $clean['mail']] = [true, false];
         }
         if ($note->mailed_at !== null) {
-            $clean['mail'] = $note->mail;
+            $clean['mail'] = $note->wantsMail();
         }
+        $people = $clean['place'] === 'people';
+        [$clean['mail'], $clean['mail_people']] = [$clean['mail'] && ! $people, $clean['mail'] && $people];
+        $tags = array_map(fn (?string $tag): string => Checks::line((string) $tag), $clean['tags'] ?? $note->tags ?? []);
+        $clean['tags'] = array_values(array_unique(array_filter($tags, fn (string $tag): bool => $tag !== '')));
+        $clean['checks'] = array_values(array_map(intval(...), $clean['checks'] ?? $note->checks ?? []));
+        if ($reach !== null) {
+            // What stands in the way of everybody, and what guests read on the status page about things a writer knows nothing of, is for administrators.
+            [$clean['loud'], $clean['checks']] = [$note->loud, $note->checks ?? []];
+        }
+        // On the sign-in page nobody is known, so nobody could be asked only once.
+        $clean['loud'] = $clean['place'] === 'signin' ? 'no' : $clean['loud'] ?? $note->loud;
+        $clean['checks'] = $clean['status'] && $clean['checks'] !== [] ? DB::table('newsx_checks')->whereIn('id', $clean['checks'])->orderBy('id')->pluck('id')->map(intval(...))->all() : [];
         $clean['texts'] = $texts;
 
         return $clean;

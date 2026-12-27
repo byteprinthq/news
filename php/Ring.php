@@ -23,9 +23,11 @@ final class Ring
         }
         $now = ($now ?? CarbonImmutable::now())->utc();
         $fresh = $now->subDay();
-        $notes = Note::query()->where('published', true)->where('place', '!=', 'signin')->where(fn ($query) => $query
-            ->where(fn ($new) => $new->whereNull('rung_at')->whereNull('solved_at'))
-            ->orWhere(fn ($over) => $over->where('kind', 'trouble')->whereNotNull('rung_at')->whereNull('rung_back_at')->where('solved_at', '>=', $fresh)))->get();
+        // Notes to chosen people have columns of their own, see the migration.
+        $due = fn (string $its) => Note::query()->where('published', true)->where(fn ($query) => $query
+            ->where(fn ($new) => $new->whereNull("{$its}rung_at")->whereNull('solved_at'))
+            ->orWhere(fn ($over) => $over->where('kind', 'trouble')->whereNotNull("{$its}rung_at")->whereNull("{$its}rung_back_at")->where('solved_at', '>=', $fresh)));
+        $notes = $due('')->whereNotIn('place', ['signin', 'people'])->get()->concat($due('people_')->where('place', 'people')->get());
         foreach ($notes as $note) {
             $back = $note->solved_at !== null;
             if (! $back) {
@@ -35,7 +37,7 @@ final class Ring
                     continue;
                 }
             }
-            $column = $back ? 'rung_back_at' : 'rung_at';
+            $column = ($note->isForPeople() ? 'people_' : '').($back ? 'rung_back_at' : 'rung_at');
             // Once per happening, also when two run at the same moment.
             if (DB::table('newsx_notes')->where('id', $note->id)->whereNull($column)->update([$column => $now]) !== 1) {
                 continue;
@@ -45,7 +47,7 @@ final class Ring
             if ($note->isPublic() || $note->place === 'nodes') {
                 Zrzur::event($kind, null, self::words($note, Words::known($note->main)), url('/account/news'));
             }
-            if ($back || (! $note->mail && $note->kind !== 'info' && $note->kind !== 'good')) {
+            if ($back || (! $note->wantsMail() && $note->kind !== 'info' && $note->kind !== 'good')) {
                 RingNote::dispatch($note->id, $back, 0);
             }
         }

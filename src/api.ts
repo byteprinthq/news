@@ -3,7 +3,10 @@ import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import type { Language } from './words';
 
 export type Kind = 'info' | 'work' | 'trouble' | 'good';
-export type Place = 'everywhere' | 'list' | 'nodes' | 'eggs' | 'servers' | 'signin' | 'admins';
+export type Place = 'everywhere' | 'list' | 'nodes' | 'eggs' | 'servers' | 'signin' | 'admins' | 'people';
+export type Loud = 'no' | 'banner' | 'dialog';
+/** Tags with a translation. Any other word is shown as it was written. */
+export const TAGS = ['important', 'action', 'security', 'update', 'rules', 'billing', 'event'] as const;
 export type Step = 'looking' | 'found' | 'watching' | 'solved';
 export type State = 'draft' | 'planned' | 'live' | 'over';
 
@@ -24,6 +27,7 @@ export interface Card {
     running: boolean;
     over: boolean;
     solved: boolean;
+    tags: string[];
     at: string;
     updates: { id: number; state: Step; at: string; text: string; language: string }[];
 }
@@ -33,6 +37,8 @@ export interface Shown extends Card {
     unread: boolean;
     closed: boolean;
     servers?: string[];
+    /** Not "no": this person has not closed the louder kind yet. */
+    loud?: Loud;
 }
 
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly';
@@ -57,6 +63,9 @@ export interface Draft {
     repeat_until: string | null;
     zone: string;
     mail: boolean;
+    loud: Loud;
+    tags: string[];
+    checks: number[];
 }
 
 export interface Note extends Draft {
@@ -79,6 +88,8 @@ export interface Row {
     signin: boolean;
     status: boolean;
     pinned: boolean;
+    loud: Loud;
+    tags: string[];
     auto: boolean;
     repeat: Repeat;
     solved: boolean;
@@ -100,20 +111,66 @@ export interface Options {
     auto: 'off' | 'draft' | 'publish';
     after: number;
     pace: number;
+    home: string;
+    sites: string[];
+    guests: boolean;
 }
 
-export interface NodeRow {
+export type Watch = 'web' | 'tcp' | 'java' | 'bedrock' | 'server';
+export type How = 'runs' | 'java' | 'bedrock' | 'tcp';
+export interface Target {
+    url?: string;
+    expect?: number | null;
+    word?: string;
+    host?: string;
+    port?: number | null;
+    inside?: boolean;
+    server?: number;
+    how?: How;
+}
+
+/** A node, or something else the status page watches. */
+export interface Thing {
     id: number;
-    node: string;
+    check: boolean;
+    kind: 'node' | Watch;
+    /** What it is called in the panel, or its address. Guests never read it. */
+    thing: string;
     name: string;
+    group: string;
     shown: boolean;
     answers: boolean | null;
+    reason: string | null;
+    ends: string | null;
+    target: Target | null;
+}
+
+export interface Tried {
+    good: boolean;
+    reason: string | null;
+    milliseconds: number | null;
+    ends: string | null;
+}
+
+export interface Saved {
+    id: number;
+    name: string;
+    shared: boolean;
+    mine: boolean;
+    kind: Kind;
+    main: Language;
+    texts: Texts;
+    link: string | null;
+    tags: string[];
+    minutes: number | null;
+    ahead: number;
 }
 
 export interface Settings {
     options: Options;
     address: string;
-    nodes: NodeRow[];
+    things: Thing[];
+    guests: number;
 }
 
 export const base = '/api/client/extensions/news';
@@ -157,8 +214,9 @@ export const targetsQuery = (kind: string, search: string, ids?: number[]) =>
         placeholderData: keepPreviousData,
         enabled: !ids || ids.length > 0,
     });
-export const peopleQuery = (place: Place, targets: number[]) =>
-    queryOptions({ queryKey: ['newsx', 'people', place, targets.join()], queryFn: async () => (await get<{ people: number }>(`${base}/desk/people`, { place, targets })).people });
+export const peopleQuery = (place: Place, targets: number[], status: boolean) =>
+    queryOptions({ queryKey: ['newsx', 'people', place, targets.join(), status], queryFn: () => get<{ people: number; guests: number | null }>(`${base}/desk/people`, { place, targets, status: status ? 1 : 0 }) });
+export const savedQuery = queryOptions({ queryKey: ['newsx', 'texts'], queryFn: async () => (await get<{ texts: Saved[] }>(`${base}/desk/texts`)).texts });
 export const signinQuery = (language: string) =>
     queryOptions({ queryKey: ['newsx', 'signin', language], queryFn: () => get<{ notes: Card[]; page: string | null }>('/status/sign-in.json', { lang: language }), staleTime: 60_000, retry: 1 });
 
@@ -173,7 +231,7 @@ export function problems(cause: unknown, t: (key: string) => string): Record<str
     const found: Record<string, string> = {};
     for (const { detail, meta } of errors) {
         if (!meta?.source_field) continue;
-        const why = ['required', 'after', 'address', 'missing', 'admin'].find((one) => detail === one || meta.rule?.startsWith(one)) ?? 'unfit';
+        const why = ['required', 'after', 'address', 'missing', 'admin', 'itself', 'host', 'inside', 'site', 'full', 'no_guest'].find((one) => detail === one || meta.rule?.startsWith(one)) ?? 'unfit';
         found[meta.source_field] ??= t(`wrong.${why}`);
     }
 

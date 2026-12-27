@@ -36,10 +36,10 @@ final class NewsProvider extends ExtensionProvider
 
         Event::listen(function (ExtensionRemoved $removed): void {
             if ($removed->identifier === 'news') {
-                foreach (['days', 'nodes', 'people', 'letters', 'seen', 'updates', 'notes'] as $table) {
+                foreach (['guest_letters', 'guests', 'texts', 'to', 'check_days', 'checks', 'days', 'nodes', 'people', 'letters', 'seen', 'updates', 'notes'] as $table) {
                     Schema::dropIfExists("newsx_$table");
                 }
-                DB::table('migrations')->whereIn('migration', ['2026_12_23_000000_create_newsx_tables', '2026_12_23_100000_add_newsx_letter_state', '2026_12_23_200000_add_newsx_rung'])->delete();
+                DB::table('migrations')->whereIn('migration', ['2026_12_23_000000_create_newsx_tables', '2026_12_23_100000_add_newsx_letter_state', '2026_12_23_200000_add_newsx_rung', '2026_12_27_000000_add_newsx_watching'])->delete();
                 Cache::forget('newsx:version');
             }
         });

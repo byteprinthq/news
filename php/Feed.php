@@ -29,7 +29,7 @@ final class Feed
     public static function live(): Collection
     {
         $rows = Desk::remember('live', 30, function (): array {
-            $notes = Note::query()->where('published', true)
+            $notes = Note::query()->where('published', true)->where('place', '!=', 'people')
                 ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', CarbonImmutable::now()->utc())->orWhere('repeat', '!=', 'none'))
                 ->orderByDesc('changed_at')->limit(200)->get();
             $notes->load('updates');
@@ -47,12 +47,17 @@ final class Feed
     /** @return array{notes: list<array<string, mixed>>, unread: int} what is there now, the most important first */
     public function now(?string $server = null): array
     {
-        $notes = self::live()->filter(fn (Note $note): bool => $note->state() === 'live');
+        // What is written to single people is asked for by the person, and never put aside with what is for everybody.
+        $mine = Note::query()->with('updates')->where('published', true)->whereIn('id', DB::table('newsx_to')->select('note_id')->where('user_id', $this->user->id))->where('place', 'people')
+            ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', CarbonImmutable::now()->utc())->orWhere('repeat', '!=', 'none'))->orderByDesc('changed_at')->limit(50)->get();
+        $notes = self::live()->concat($mine)->filter(fn (Note $note): bool => $note->state() === 'live');
         $extra = $server === null ? null : $this->server($server);
         $seen = $this->seen($notes->pluck('id')->all());
         $shown = [];
         foreach ($notes as $note) {
             $servers = $this->reach($note);
+            // An administrator who only looks at the server of somebody else is not stopped by what is written to its owner.
+            $own = $servers !== null;
             if ($extra !== null && ! in_array($extra->uuidShort, $servers ?? [], true) && self::targets($note, $extra)) {
                 $servers = [...($servers ?? []), $extra->uuidShort];
             }
@@ -61,7 +66,7 @@ final class Feed
             }
             // The note stays, and can be read on the page News: only its place at a server goes.
             $servers = array_values(array_filter($servers, fn (string $short): bool => $this->open($short, $extra)));
-            $one = $this->show($note, $seen[$note->id] ?? null) + ['servers' => $servers];
+            $one = $this->show($note, $seen[$note->id] ?? null) + ['servers' => $servers, 'loud' => $own && ($seen[$note->id]->heard_at ?? null) === null ? $note->loud : 'no'];
             if ($one['closed'] === false) {
                 $shown[] = $one;
             }
@@ -77,7 +82,7 @@ final class Feed
     {
         $found = [];
         $skip = ($page - 1) * $size;
-        foreach (Note::query()->with('updates')->where('published', true)->orderByDesc('changed_at')->orderByDesc('id')->lazy(100) as $note) {
+        foreach (Note::query()->with('updates')->where('published', true)->for($this->user->id)->orderByDesc('changed_at')->orderByDesc('id')->lazy(100) as $note) {
             if ($note->state() === 'planned' || $this->reach($note) === null) {
                 continue;
             }
@@ -95,17 +100,17 @@ final class Feed
     }
 
     /** @param list<int> $ids everything that is there, when none are named */
-    public function markSeen(array $ids = [], bool $close = false): void
+    public function markSeen(array $ids = [], bool $close = false, bool $heard = false): void
     {
         $now = CarbonImmutable::now()->utc();
         $rows = [];
-        foreach (Note::query()->where('published', true)->when($ids !== [], fn ($query) => $query->whereKey($ids), fn ($query) => $query->where('changed_at', '>', $now->subDays(60)))->limit(500)->get() as $note) {
-            if ($note->state() === 'planned' || ($this->reach($note) === null)) {
+        foreach (Note::query()->where('published', true)->for($this->user->id)->when($ids !== [], fn ($query) => $query->whereKey($ids), fn ($query) => $query->where('changed_at', '>', $now->subDays(60)))->limit(500)->get() as $note) {
+            if ($ids === [] ? $note->state() === 'planned' || $this->reach($note) === null : ! $this->canSee($note)) {
                 continue;
             }
-            $rows[] = ['user_id' => $this->user->id, 'note_id' => $note->id, 'turn' => $this->key($note), 'seen_at' => $now, 'closed_at' => $close && $note->closable ? $now : null];
+            $rows[] = ['user_id' => $this->user->id, 'note_id' => $note->id, 'turn' => $this->key($note), 'seen_at' => $now, 'closed_at' => $close && $note->closable ? $now : null, 'heard_at' => $heard ? $now : null];
         }
-        DB::table('newsx_seen')->upsert($rows, ['user_id', 'note_id'], $close ? ['turn', 'seen_at', 'closed_at'] : ['seen_at']);
+        DB::table('newsx_seen')->upsert($rows, ['user_id', 'note_id'], [...($close ? ['turn', 'seen_at', 'closed_at'] : ['seen_at']), ...($heard ? ['heard_at'] : [])]);
     }
 
     public function canSee(Note $note): bool
@@ -116,7 +121,7 @@ final class Feed
     private function unread(): int
     {
         $since = max(CarbonImmutable::now()->subDays(60), CarbonImmutable::parse($this->user->created_at));
-        $notes = Note::query()->where('published', true)
+        $notes = Note::query()->where('published', true)->for($this->user->id)
             ->where(fn ($query) => $query->where('changed_at', '>', $since->utc())->orWhere('repeat', '!=', 'none'))->limit(200)->get();
         $seen = $this->seen($notes->pluck('id')->all());
 
@@ -154,9 +159,17 @@ final class Feed
         return match ($note->place) {
             'everywhere', 'list' => [],
             'admins' => $this->user->root_admin ? [] : null,
-            'signin' => null,
-            default => $this->servers()->filter(fn (object $server): bool => self::targets($note, $server))->pluck('uuidShort')->values()->all() ?: null,
+            'people' => in_array((int) $this->user->id, $note->targets, true) ? [] : null,
+            'nodes', 'eggs', 'servers' => $this->reached($note),
+            // A place this version does not know is for nobody.
+            default => null,
         };
+    }
+
+    /** @return list<string>|null */
+    private function reached(Note $note): ?array
+    {
+        return $this->servers()->filter(fn (object $server): bool => self::targets($note, $server))->pluck('uuidShort')->values()->all() ?: null;
     }
 
     private static function targets(Note $note, object $server): bool
@@ -217,7 +230,7 @@ final class Feed
         $turn = $note->turn();
 
         return $note->words($language) + [
-            'id' => $note->id, 'kind' => $note->kind, 'link' => $note->link, 'closable' => $note->closable, 'pinned' => $note->pinned, 'place' => $note->place,
+            'id' => $note->id, 'kind' => $note->kind, 'link' => $note->link, 'closable' => $note->closable, 'pinned' => $note->pinned, 'place' => $note->place, 'tags' => $note->labels($language),
             // Only work has a time people should know. For the others it says when the note is shown.
             'start' => $note->kind === 'work' ? ($turn['start'] ?? $note->starts_at)?->toAtomString() : null,
             'end' => $note->kind === 'work' ? ($turn['end'] ?? $note->ends_at)?->toAtomString() : null,

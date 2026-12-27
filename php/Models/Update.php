@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $note_id
  * @property string $state
  * @property array<string, string> $texts
+ * @property array<string, string>|null $own
  * @property CarbonImmutable $created_at
  */
 final class Update extends Model
@@ -26,7 +27,23 @@ final class Update extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['texts' => 'array', 'created_at' => Moment::class];
+    protected $casts = ['texts' => 'array', 'own' => 'array', 'created_at' => Moment::class];
+
+    /** What belongs to a note for chosen people lies in "own", as it does there. */
+    protected static function booted(): void
+    {
+        self::retrieved(function (Update $one): void {
+            if (is_array($one->own)) {
+                $one->setAttribute('texts', $one->own);
+            }
+        });
+    }
+
+    /** @param array<string, string> $texts @return array{texts: array<string, string>, own: array<string, string>|null} what is written to the table */
+    public static function folded(array $texts, Note $note): array
+    {
+        return $note->isForPeople() ? ['texts' => [$note->main => '…'], 'own' => $texts] : ['texts' => $texts, 'own' => null];
+    }
 
     /** @return array{text: string, language: string} */
     public function words(string $language, string $main): array

@@ -1,24 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Dialog, http, Input, PageContentBlock, PageHeading, Select, Switch, TextArea, toast, useNavigationBlocker, type ScreenComponentProps } from '@pterodactyl/sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { base, noteQuery, peopleQuery, problems, type Card, type Draft, type Kind, type Note, type Place, type Repeat } from '../api';
+import { base, noteQuery, peopleQuery, problems, settingsQuery, TAGS, type Card, type Draft, type Kind, type Note, type Loud, type Place, type Repeat, type Saved } from '../api';
 import { CloseSign, LineText } from '../Line';
 import { Dot, NoteCard, Time } from '../NoteCard';
 import { Choice, Field, Pending } from '../parts';
+import { mark } from '../mark';
 import { LANGUAGES, OWN_NAMES, side, useWords, whenWorded, type Language } from '../words';
 import { useArea } from './area';
+import SavedTexts from './SavedTexts';
+import Tags from './Tags';
 import Targets from './Targets';
 import UpdateDialog, { LanguageTabs } from './UpdateDialog';
 import { sure } from '../step';
 
 const kinds: Kind[] = ['info', 'work', 'trouble', 'good'];
-const places: Place[] = ['everywhere', 'list', 'nodes', 'eggs', 'servers', 'signin', 'admins'];
+const places: Place[] = ['everywhere', 'list', 'nodes', 'eggs', 'servers', 'signin', 'admins', 'people'];
+const louds: Loud[] = ['no', 'banner', 'dialog'];
 const repeats: Repeat[] = ['none', 'daily', 'weekly', 'monthly'];
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 const blank = (language: Language): Draft => ({
     published: false, kind: 'info', place: 'everywhere', targets: [], texts: {}, main: language, link: null, signin: false, status: false, closable: true, pinned: false,
-    starts_at: null, ends_at: null, ahead: 24, repeat: 'none', repeat_until: null, zone: ZONE, mail: false,
+    starts_at: null, ends_at: null, ahead: 24, repeat: 'none', repeat_until: null, zone: ZONE, mail: false, loud: 'no', tags: [], checks: [],
 });
 
 function Editor({ data }: ScreenComponentProps) {
@@ -42,6 +46,7 @@ const local = (at: string | null) => {
 
     return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
+const later = (at: string, minutes: number) => new Date(new Date(at).getTime() + minutes * 60_000).toISOString();
 const exact = (text: string) => (text && !Number.isNaN(new Date(text).getTime()) ? new Date(text).toISOString() : null);
 
 function Form({ start, note }: { start: Draft; note?: Note }) {
@@ -81,8 +86,11 @@ function Form({ start, note }: { start: Draft; note?: Note }) {
     };
     const guests = now.place === 'everywhere' || now.place === 'list' || now.place === 'signin';
     const letters = now.place !== 'signin';
-    const many = now.place === 'nodes' || now.place === 'eggs' || now.place === 'servers';
-    const { data: people } = useQuery({ ...peopleQuery(now.place, now.targets), enabled: now.mail && letters && (!many || now.targets.length > 0) });
+    const many = now.place === 'nodes' || now.place === 'eggs' || now.place === 'servers' || now.place === 'people';
+    const { data: people } = useQuery({ ...peopleQuery(now.place, now.targets, now.status), enabled: (now.mail || now.status) && letters && (!many || now.targets.length > 0) });
+    // Only administrators know what the status page watches.
+    const { data: settings } = useQuery({ ...settingsQuery, enabled: area.admin && guests && now.status });
+    const checks = settings?.things.filter((one) => one.check) ?? [];
 
     const save = async (published: boolean) => {
         setBusy(published ? 'publish' : 'draft');
@@ -104,20 +112,35 @@ function Form({ start, note }: { start: Draft; note?: Note }) {
         }
     };
 
+    // How long the work of a saved text takes: the end follows the beginning until it is chosen by hand.
+    const [length, setLength] = useState<number | null>(null);
+    const use = (saved: Saved) => {
+        const minutes = saved.minutes;
+        setLength(minutes);
+        setTab(saved.texts[tab]?.title?.trim() ? tab : saved.main);
+        set({ kind: saved.kind, texts: saved.texts, main: saved.main, link: saved.link, tags: saved.tags, ahead: saved.ahead, ...(minutes && now.starts_at ? { ends_at: later(now.starts_at, minutes) } : {}) });
+    };
+
     const planned = !!now.starts_at && new Date(now.starts_at).getTime() - (now.kind === 'work' ? now.ahead * 3_600_000 : 0) > Date.now();
     const shown = now.texts[tab]?.title?.trim() ? tab : now.main;
     const card: Card = useMemo(
         () => ({
             id: 0, kind: now.kind, title: now.texts[shown]?.title ?? '', text: now.texts[shown]?.text ?? '', link_text: now.texts[shown]?.link_text ?? '', language: shown,
+            tags: now.tags.map((tag) => ((TAGS as readonly string[]).includes(tag) ? t(`tag.${tag}`) : tag)),
             link: /^https?:\/\/\S+$/.test(now.link ?? '') ? now.link : null, closable: now.closable, pinned: now.pinned, repeat: now.kind === 'work' ? now.repeat : 'none',
             start: now.kind === 'work' ? now.starts_at : null, end: now.kind === 'work' ? now.ends_at : null, running: false, over: false, solved: note?.solved ?? false, at: new Date().toISOString(),
             updates: (note?.updates ?? []).map((one) => ({ id: one.id, state: one.state, at: one.at, language: one.texts[shown] ? shown : now.main, text: one.texts[shown] ?? one.texts[now.main] ?? '' })),
         }),
-        [now, shown, note],
+        // The words of a language never change while it is shown.
+        [now, shown, note, language],
     );
     const when = (key: 'starts_at' | 'ends_at' | 'repeat_until', label: string, help?: string) => (
         <Field id={`newsx-${key}`} label={label} help={now[key] ? <Time at={now[key]} /> : help} error={wrong[key]}>
-            <Input id={`newsx-${key}`} type='datetime-local' value={local(now[key])} onChange={(event) => set({ [key]: exact(event.target.value), zone: ZONE })} />
+            <Input id={`newsx-${key}`} type='datetime-local' value={local(now[key])} onChange={(event) => {
+                    const at = exact(event.target.value);
+                    if (key === 'ends_at') setLength(null);
+                    set({ [key]: at, zone: ZONE, ...(key === 'starts_at' && at && length ? { ends_at: later(at, length) } : {}) });
+                }} />
         </Field>
     );
     const toggle = (key: 'closable' | 'pinned' | 'signin' | 'status' | 'mail', help?: string, disabled = false) => (
@@ -131,6 +154,7 @@ function Form({ start, note }: { start: Draft; note?: Note }) {
                 <div className='newsx-form'>
                     <section className='newsx-part'>
                         <Choice name='newsx-kind' label={t('desk.kind')} value={now.kind} onChange={(kind) => set({ kind })} options={kinds.map((value) => ({ value, label: <><Dot tone={value} />{t(`kind.${value}`)}</> }))} />
+                        <SavedTexts draft={now} written={!!now.texts[now.main]?.title?.trim()} onUse={use} />
                         <LanguageTabs id='newsx-language' value={tab} onChange={setTab} filled={(one) => !!now.texts[one]?.title?.trim()} />
                         <Field id='newsx-title' label={t('set.title')} error={wrong[`texts.${tab}.title`]}>
                             <Input id='newsx-title' maxLength={120} dir={side(tab)} lang={tab} value={words.title} onChange={(event) => write({ title: event.target.value })} />
@@ -154,11 +178,23 @@ function Form({ start, note }: { start: Draft; note?: Note }) {
                     <section className='newsx-part'>
                         <h2>{t('desk.where')}</h2>
                         <Field id='newsx-place' label={t('set.place')} help={t(`place_help.${now.place}`)}>
-                            <Select id='newsx-place' value={now.place} options={places.filter((value) => area.admin || value !== 'admins').map((value) => ({ value, label: t(`place.${value}`) }))} onChange={(value) => set({ place: value as Place, targets: [] })} />
+                            <Select id='newsx-place' value={now.place} options={places.filter((value) => area.admin || (value !== 'admins' && value !== 'people')).map((value) => ({ value, label: t(`place.${value}`) }))} onChange={(value) => set({ place: value as Place, targets: [] })} />
                         </Field>
                         {many && <Targets key={now.place} kind={now.place as 'nodes'} value={now.targets} onChange={(targets) => set({ targets })} error={wrong.targets} />}
                         {guests && now.place !== 'signin' && toggle('signin')}
                         {guests ? toggle('status') : <p className='newsx-help'>{t('set.not_public')}</p>}
+                        {guests && now.status && !!people?.guests && <p className='newsx-help'>{t('set.status_guests', { count: people.guests })}</p>}
+                        {guests && now.status && checks.length > 0 && (
+                            <Field label={t('set.checks')} help={now.kind === 'work' ? t('set.checks_help') : undefined} error={wrong.checks}>
+                                <div className='newsx-chips' role='group' aria-label={t('set.checks')}>
+                                    {checks.map((one) => (
+                                        <button key={one.id} type='button' aria-pressed={now.checks.includes(one.id)} onClick={() => set({ checks: now.checks.includes(one.id) ? now.checks.filter((id) => id !== one.id) : [...now.checks, one.id] })}>
+                                            <bdi>{one.name}</bdi>
+                                        </button>
+                                    ))}
+                                </div>
+                            </Field>
+                        )}
                     </section>
 
                     <section className='newsx-part'>
@@ -187,7 +223,13 @@ function Form({ start, note }: { start: Draft; note?: Note }) {
                         <h2>{t('set.how')}</h2>
                         {toggle('closable', t(now.closable ? 'set.closable_on' : 'set.closable_help'))}
                         {toggle('pinned')}
-                        {letters && toggle('mail', note?.mailed ? t('set.mailed') : now.mail && people !== undefined ? t('set.mail_people', { count: people }) : undefined, note?.mailed)}
+                        <Tags value={now.tags} onChange={(tags) => set({ tags })} error={wrong.tags} />
+                        {area.admin && now.place !== 'signin' && (
+                            <Field label={t('loud.title')} help={now.loud === 'no' ? undefined : t('loud.once')} error={wrong.loud}>
+                                <Choice wide name='newsx-loud' label={t('loud.title')} value={now.loud} onChange={(loud) => set({ loud })} options={louds.map((value) => ({ value, label: t(`loud.${value}`), help: t(`loud.${value}_help`) }))} />
+                            </Field>
+                        )}
+                        {letters && toggle('mail', note?.mailed ? t('set.mailed') : now.mail && people !== undefined ? t('set.mail_people', { count: people.people }) : undefined, note?.mailed)}
                     </section>
 
                     {note?.kind === 'trouble' && (
@@ -254,7 +296,7 @@ function Form({ start, note }: { start: Draft; note?: Note }) {
 }
 
 function RemoveUpdate({ note, update }: { note: number; update: number }) {
-    const { t } = useWords();
+    const { t, dir } = useWords();
     const client = useQueryClient();
     const [asking, setAsking] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -265,7 +307,7 @@ function RemoveUpdate({ note, update }: { note: number; update: number }) {
                 {t('remove')}
             </button>
             <Dialog open={asking} onClose={() => !busy && setAsking(false)} title={t('update.ask')}>
-                <div className='newsx-root newsx-dialog'>
+                <div ref={mark} dir={dir} className='newsx-root newsx-dialog'>
                     <p>{t('update.ask_more')}</p>
                     <div className='newsx-buttons'>
                         <Button isSecondary disabled={busy} onClick={() => setAsking(false)}>

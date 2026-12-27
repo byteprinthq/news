@@ -88,7 +88,7 @@ try {
     $is('somebody who only said no mail sets nothing up', [], $runs('2026-12-27 12:01:00'));
 
     $empty();
-    $note = Note::query()->create(['published' => true, 'kind' => 'info', 'place' => 'everybody', 'targets' => [], 'main' => 'en', 'texts' => ['en' => ['title' => "quiet $word", 'text' => '']], 'mail' => true, 'changed_at' => now()]);
+    $note = Note::query()->create(['published' => true, 'kind' => 'info', 'place' => 'everywhere', 'targets' => [], 'main' => 'en', 'texts' => ['en' => ['title' => "quiet $word", 'text' => '']], 'mail' => true, 'changed_at' => now()]);
     Options::save(['line' => 'top', 'page' => false, 'intro' => [], 'auto' => 'off', 'after' => 5, 'pace' => 30]);
     $is('a note alone is enough, for its letters', ['minute'], $runs('2026-12-27 12:01:00'));
     Options::save(['line' => 'top', 'page' => true, 'intro' => [], 'auto' => 'off', 'after' => 5, 'pace' => 30]);

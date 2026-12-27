@@ -1,0 +1,33 @@
+:root {
+    color-scheme: light dark;
+    --page: light-dark(#f4f5f7, #15181d);
+    --box: light-dark(#ffffff, #1d2128);
+    --line: light-dark(#d9dde3, #323843);
+    --ink: light-dark(#1b2027, #e8ebef);
+    --quiet: light-dark(#59626f, #a3adba);
+    --good: light-dark(#2f8f62, #4bb283);
+    --bad: light-dark(#cc4433, #ec6a56);
+    --work: light-dark(#b87708, #dfa032);
+    --info: light-dark(#2f6fc4, #6aa3ee);
+    --none: light-dark(#c3c9d1, #414957);
+}
+:root.light { color-scheme: light; }
+:root.dark { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+/* The corners of the box show the website it stands in. */
+html, body { background: transparent; }
+main { min-block-size: 100vh; padding: .875rem 1rem .5rem; background: var(--box); border: 1px solid var(--line); border-radius: .75rem; color: var(--ink); font: .875rem/1.5 system-ui, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', 'Noto Sans SC', sans-serif; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+h1 { font-size: 1rem; font-weight: 600; }
+.dot { display: inline-block; flex: none; inline-size: .5rem; block-size: .5rem; margin-inline-end: .5rem; border-radius: 50%; background: var(--none); vertical-align: .08em; }
+.dot.good { background: var(--good); } .dot.bad { background: var(--bad); } .dot.work { background: var(--work); }
+.note { margin-block-start: .375rem; }
+.when { padding-inline-start: 1rem; font-size: .8125rem; color: var(--quiet); }
+ul { margin-block-start: .625rem; border-block-start: 1px solid var(--line); list-style: none; }
+li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .3125rem; }
+.state { flex: none; color: var(--quiet); font-size: .8125rem; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; font-size: .8125rem; color: var(--quiet); }
+a { display: inline-flex; align-items: center; min-block-size: 2.5rem; color: inherit; text-underline-offset: 3px; }
+a:hover { color: var(--ink); }
+a:focus-visible { outline: 2px solid var(--info); border-radius: 3px; }
+[dir='rtl'] [dir='ltr'] { text-align: right; }
+[dir='ltr'] [dir='rtl'] { text-align: left; }

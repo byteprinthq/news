@@ -17,13 +17,13 @@ final class Atom
         $feed = $xml->appendChild($xml->createElementNS('http://www.w3.org/2005/Atom', 'feed'));
         $feed->setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:lang', $language);
         $name = config()->string('app.name');
-        $home = url('/status');
+        $home = Address::to('/status');
         $notes = [...$page['troubles'], ...$page['work'], ...$page['news']];
         usort($notes, fn (array $a, array $b): int => strcmp($b['at'], $a['at']));
         self::put($feed, 'title', Words::say('status', 'title', $language, ['name' => $name]));
         self::put($feed, 'id', $home);
         self::put($feed, 'updated', $notes[0]['at'] ?? '2026-01-01T00:00:00+00:00');
-        self::put($feed, 'link', '', ['rel' => 'alternate', 'type' => 'text/html', 'href' => "$home?lang=$language"]);
+        self::put($feed, 'link', '', ['rel' => 'alternate', 'type' => 'text/html', 'href' => Address::page($language)]);
         self::put($feed, 'link', '', ['rel' => 'self', 'type' => 'application/atom+xml', 'href' => "$home/feed.atom?lang=$language"]);
         self::put(self::put($feed, 'author', ''), 'name', $name);
         foreach ($notes as $note) {

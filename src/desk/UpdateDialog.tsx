@@ -3,6 +3,7 @@ import { Button, Dialog, http, TextArea, toast } from '@pterodactyl/sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { base, problems, type Step } from '../api';
 import { Choice, Field, Tabs } from '../parts';
+import { mark } from '../mark';
 import { LANGUAGES, OWN_NAMES, side, useWords, type Language } from '../words';
 
 const steps: Step[] = ['looking', 'found', 'watching', 'solved'];
@@ -35,7 +36,7 @@ export default function UpdateDialog({ id, onClose, onDone }: { id: number; onCl
 
     return (
         <Dialog open onClose={() => !busy && onClose()} title={t('update.add')} preventExternalClose={busy || Object.values(texts).some((one) => one?.trim())}>
-            <div dir={dir} className='newsx-root newsx-dialog'>
+            <div ref={mark} dir={dir} className='newsx-root newsx-dialog'>
                 <Choice name='newsx-step' label={t('update.state')} value={state} onChange={setState} options={steps.map((value) => ({ value, label: t(`step.${value}`) }))} />
                 <LanguageTabs id='newsx-update' value={tab} onChange={setTab} filled={(one) => !!texts[one]?.trim()} />
                 <Field id='newsx-update-text' label={t('update.text')} help={t('update.help')} error={wrong[`texts.${tab}`]}>

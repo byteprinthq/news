@@ -27,7 +27,7 @@ final class RingNote implements ShouldQueue
         }
         $pace = max(1, (int) Options::get('pace'));
         // Somebody who switched the letters of News off gets none of them; what is not mailed is chosen under Notifications alone.
-        $ids = Letters::people($note, $note->mail)->where('users.id', '>', $this->after)->orderBy('users.id')->limit($pace)->pluck('users.id');
+        $ids = Letters::people($note, $note->wantsMail())->where('users.id', '>', $this->after)->orderBy('users.id')->limit($pace)->pluck('users.id');
         foreach (User::query()->whereKey($ids)->orderBy('id')->get() as $user) {
             Ring::person($user, $note, $this->back);
         }

@@ -9,4 +9,6 @@ return [
     'back_unnamed' => 'Le nœud répond de nouveau.',
     'title_blind' => 'Presque aucun nœud ne répond',
     'text_blind' => 'Le panneau n’atteint presque aucun de ses nœuds. Ils ont tous cessé de répondre à peu près en même temps : le panneau lui-même n’a peut-être plus de réseau. Vérifiez-le avant de publier.',
+    'cert_title' => 'Le certificat de :name expire bientôt',
+    'cert_text' => 'Il est valable jusqu’au :date. Ensuite, les navigateurs avertissent toute personne qui ouvre la page. Regardez pourquoi il n’a pas été renouvelé tout seul.',
 ];

@@ -72,7 +72,7 @@ try {
     foreach ([['GET', $d], ['POST', $d], ['GET', "$d/people?place=admins"], ['GET', "$d/targets/servers"], ['GET', "$d/$id"], ['PUT', "$d/$id"], ['DELETE', "$d/$id"], ['POST', "$d/$id/end"], ['POST', "$d/$id/updates"], ['DELETE', "$d/$id/updates/1"]] as [$method, $path]) {
         $see("person $method $path", 404, $ask($person, $method, $path, $body())[0]);
     }
-    foreach ([['GET', 'options'], ['PUT', 'options'], ['PUT', 'nodes'], ['GET', 'writers'], ['POST', 'writers'], ['DELETE', "writers/{$person->id}"]] as [$method, $path]) { $see("person admin $method $path", 403, $ask($person, $method, "$s/$path")[0]); }
+    foreach ([['GET', 'options'], ['PUT', 'options'], ['PUT', 'things'], ['POST', 'checks'], ['POST', 'checks/try'], ['PUT', 'checks/1'], ['DELETE', 'checks/1'], ['DELETE', 'guests'], ['GET', 'writers'], ['POST', 'writers'], ['DELETE', "writers/{$person->id}"]] as [$method, $path]) { $see("person admin $method $path", 403, $ask($person, $method, "$s/$path")[0]); }
 
     // A writer writes, and gets nothing else
     $see('writer unknown', ['who'], $fields($ask($admin, 'POST', "$s/writers", ['who' => 'nobody-at-all'])));
@@ -145,9 +145,9 @@ try {
     $all = $before + []; $all['page'] = false; $see('settings', 200, $ask($admin, 'PUT', "$s/options", $all)[0]);
     foreach (['/status', '/status/status.json', '/status/feed.atom'] as $path) { $see("off: $path", 404, $ask(null, 'GET', $path)[0]); }
     $see('settings wrong', ['line', 'after', 'pace'], $fields($ask($admin, 'PUT', "$s/options", ['line' => 'x', 'after' => 0, 'pace' => 0] + $all)));
-    $see('node without name', ['nodes.0.name'], $fields($ask($admin, 'PUT', "$s/nodes", ['nodes' => [['id' => $node->id, 'name' => '', 'shown' => true]]])));
-    $see('node with address', ['nodes.0.name'], $fields($ask($admin, 'PUT', "$s/nodes", ['nodes' => [['id' => $node->id, 'name' => 'at 127.0.0.1', 'shown' => true]]])));
-    $see('nodes', 200, $ask($admin, 'PUT', "$s/nodes", ['nodes' => [['id' => $node->id, 'name' => 'Vienna <1>', 'shown' => true]]])[0]);
+    $see('node without name', ['things.0.name'], $fields($ask($admin, 'PUT', "$s/things", ['things' => [['id' => $node->id, 'check' => false, 'name' => '', 'shown' => true]]])));
+    $see('node with address', ['things.0.name'], $fields($ask($admin, 'PUT', "$s/things", ['things' => [['id' => $node->id, 'check' => false, 'name' => 'at 127.0.0.1', 'shown' => true]]])));
+    $see('nodes', 200, $ask($admin, 'PUT', "$s/things", ['things' => [['id' => $node->id, 'check' => false, 'name' => 'Vienna <1>', 'shown' => true]]])[0]);
     $ask($admin, 'PUT', "$s/options", ['page' => true, 'auto' => 'publish', 'after' => 2, 'intro' => ['en' => '<script>x</script>']] + $all);
     $page = $ask(null, 'GET', '/status');
     $see('page', 200, $page[0]);
@@ -161,7 +161,7 @@ try {
     $see('odd question', 200, $ask(null, 'GET', '/status?lang[]=a')[0]);
     $feed = $ask(null, 'GET', '/status/feed.atom'); $xml = simplexml_load_string($feed[2]);
     $see('feed', [200, true], [$feed[0], $xml !== false && count($xml->entry) > 0]);
-    $see('json', ['name', 'page', 'state', 'measured', 'nodes', 'troubles', 'work', 'news'], array_keys($ask(null, 'GET', '/status/status.json')[1]));
+    $see('json', ['name', 'page', 'state', 'measured', 'nodes', 'checks', 'troubles', 'work', 'news'], array_keys($ask(null, 'GET', '/status/status.json')[1]));
 
     // Measuring. Each node says what we tell it to: a number, or null for no answer at all.
     Note::query()->whereKey($down)->delete();
@@ -240,7 +240,7 @@ try {
 
     // What guests read: every place, both switches on, once as it is saved and once as if the switches stood in the table anyway
     Note::query()->where('id', '>', $last)->delete(); Desk::changed();
-    $aim = ['nodes' => [$node->id], 'eggs' => [$server->egg_id], 'servers' => [$server->id]];
+    $aim = ['people' => [$person->id], 'nodes' => [$node->id], 'eggs' => [$server->egg_id], 'servers' => [$server->id]];
     foreach (['saved', 'forced'] as $how) {
         foreach (Note::PLACES as $place) {
             foreach (['info', 'work', 'trouble', 'good'] as $kind) {

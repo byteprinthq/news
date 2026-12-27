@@ -34,7 +34,7 @@ final class DeskController
         $notes = Note::query()->withCount(['updates'])
             ->when($view === 'over', fn ($query) => $query->where(fn ($some) => $some->where($over)->orWhere('repeat', '!=', 'none')), fn ($query) => $query->whereNot($over))
             ->orderByDesc('id')->get()
-            ->filter(fn (Note $note): bool => Desk::inReach($reach, $note->place, $note->targets) && ($note->state($now) === 'over') === ($view === 'over'))->values();
+            ->filter(fn (Note $note): bool => Desk::maySee($user, $reach, $note) && ($note->state($now) === 'over') === ($view === 'over'))->values();
         $order = ['draft' => 0, 'live' => 1, 'planned' => 2, 'over' => 3];
         $sorted = $notes->sortBy(fn (Note $note): int => $order[$note->state($now)])->values()->forPage($page, self::SIZE);
         $letters = DB::table('newsx_letters')->whereIn('note_id', $sorted->pluck('id'))->groupBy('note_id')->selectRaw('note_id, count(*) as everybody, count(sent_at) as sent, count(failed_at) as failed')->get()->keyBy('note_id');
@@ -134,7 +134,7 @@ final class DeskController
         $note = new Note(['place' => $clean['place'], 'targets' => array_map(intval(...), $clean['targets'] ?? [])]);
         abort_unless(Desk::inReach(Desk::reach($user), $note->place, $note->targets), 404);
 
-        return new JsonResponse(['people' => Letters::people($note)->count()]);
+        return new JsonResponse(['people' => Letters::people($note)->count(), 'guests' => $request->boolean('status') && $note->isPublic() && Guests::on() ? Guests::count() : null]);
     }
 
     /** Nodes, eggs or servers to choose from: names and numbers, nothing else about them. A writer finds only those of the own servers, from two letters on. */
@@ -142,6 +142,9 @@ final class DeskController
     {
         $reach = Desk::reach($this->need($request));
         $clean = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'ids' => ['nullable', 'array', 'max:500'], 'ids.*' => ['integer']]);
+        if ($kind === 'people') {
+            return $this->names($reach, $clean);
+        }
         $model = ['nodes' => Node::class, 'eggs' => Egg::class, 'servers' => Server::class][$kind];
         if ($reach !== null && ! isset($clean['ids']) && mb_strlen(trim((string) ($clean['search'] ?? ''))) < 2) {
             return new JsonResponse(['targets' => [], 'short' => true]);
@@ -155,11 +158,23 @@ final class DeskController
         return new JsonResponse(['targets' => $found->all(), 'short' => false]);
     }
 
+    /** People to write to. Only administrators, who find them in the list of users anyway. @param array{nodes: list<int>, eggs: list<int>, servers: list<int>}|null $reach @param array{search?: string|null, ids?: list<int>} $clean */
+    private function names(?array $reach, array $clean): JsonResponse
+    {
+        abort_unless($reach === null, 404);
+        $like = '%'.addcslashes((string) ($clean['search'] ?? ''), '%_\\').'%';
+        $found = User::query()->toBase()->select(['id', 'username', 'email'])
+            ->when(isset($clean['ids']), fn ($query) => $query->whereIn('id', $clean['ids']), fn ($query) => $query->where(fn ($some) => $some->where('username', 'like', $like)->orWhere('email', 'like', $like))->limit(50))
+            ->orderBy('username')->get();
+
+        return new JsonResponse(['targets' => $found->map(fn (object $one): array => ['id' => $one->id, 'name' => "$one->username ($one->email)"])->all(), 'short' => false]);
+    }
+
     /** Whatever a writer may not write to is not there for this writer: neither to read nor to change. */
     private function note(Request $request, int $id): Note
     {
         $note = Note::query()->findOrFail($id);
-        abort_unless(Desk::inReach(Desk::reach($request->user()), $note->place, $note->targets), 404);
+        abort_unless(Desk::maySee($request->user(), Desk::reach($request->user()), $note), 404);
 
         return $note;
     }
@@ -175,20 +190,22 @@ final class DeskController
     /** @param array<string, string> $more */
     private function log(string $what, Note $note, array $more = []): void
     {
-        Activity::event("admin:news.$what")->withRequestMetadata()->property(['title' => $note->words('en')['title']] + $more)->log();
+        Activity::event("admin:news.$what")->withRequestMetadata()->property(['title' => $note->isForPeople() ? '…' : $note->words('en')['title']] + $more)->log();
     }
 
     /** @return array<string, mixed> */
     private function row(Note $note, Request $request): array
     {
         $turn = $note->turn();
-        $words = $note->words(Words::known(is_string($request->query('language')) ? $request->query('language') : $request->user()->language));
+        $language = Words::known(is_string($request->query('language')) ? $request->query('language') : $request->user()->language);
+        $words = $note->words($language);
 
         return [
             'id' => $note->id, 'state' => $note->state(), 'kind' => $note->kind, 'title' => $words['title'], 'language' => $words['language'], 'place' => $note->place, 'targets' => count($note->targets),
             'signin' => $note->signin, 'status' => $note->status, 'pinned' => $note->pinned, 'auto' => $note->auto, 'repeat' => $note->repeat, 'solved' => $note->solved_at !== null,
             'start' => ($turn['start'] ?? $note->starts_at)?->toAtomString(), 'end' => ($turn['end'] ?? $note->ends_at)?->toAtomString(), 'from' => $note->visibleFrom($turn)?->toAtomString(),
-            'mail' => $note->mail, 'mailed' => $note->mailed_at !== null, 'updates' => $note->updates_count ?? 0, 'at' => ($note->changed_at ?? $note->updated_at)?->toAtomString(),
+            'loud' => $note->loud, 'tags' => $note->labels($language),
+            'mail' => $note->wantsMail(), 'mailed' => $note->mailed_at !== null, 'updates' => $note->updates_count ?? 0, 'at' => ($note->changed_at ?? $note->updated_at)?->toAtomString(),
         ];
     }
 
@@ -199,7 +216,7 @@ final class DeskController
             'id' => $note->id, 'state' => $note->state(), 'published' => $note->published, 'kind' => $note->kind, 'place' => $note->place, 'targets' => $note->targets,
             'texts' => (object) $note->texts, 'main' => $note->main, 'link' => $note->link, 'signin' => $note->signin, 'status' => $note->status, 'closable' => $note->closable, 'pinned' => $note->pinned,
             'starts_at' => $note->starts_at?->toAtomString(), 'ends_at' => $note->ends_at?->toAtomString(), 'ahead' => $note->ahead, 'repeat' => $note->repeat,
-            'repeat_until' => $note->repeat_until?->toAtomString(), 'zone' => $note->zone, 'mail' => $note->mail, 'mailed' => $note->mailed_at !== null, 'auto' => $note->auto, 'solved' => $note->solved_at !== null,
+            'repeat_until' => $note->repeat_until?->toAtomString(), 'zone' => $note->zone, 'loud' => $note->loud, 'tags' => $note->tags ?? [], 'checks' => $note->checks ?? [], 'mail' => $note->wantsMail(), 'mailed' => $note->mailed_at !== null, 'auto' => $note->auto, 'solved' => $note->solved_at !== null,
             'updates' => $note->updates()->get()->map(fn (Update $one): array => ['id' => $one->id, 'state' => $one->state, 'texts' => (object) $one->texts, 'at' => $one->created_at->toAtomString()])->all(),
         ];
     }

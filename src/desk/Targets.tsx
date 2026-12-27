@@ -6,7 +6,7 @@ import { Field } from '../parts';
 import { useWords } from '../words';
 
 /** Which nodes, eggs or servers. What is chosen stays on top, also when the search does not find it. */
-export default function Targets({ kind, value, onChange, error }: { kind: 'nodes' | 'eggs' | 'servers'; value: number[]; onChange: (value: number[]) => void; error?: string }) {
+export default function Targets({ kind, value, onChange, error }: { kind: 'nodes' | 'eggs' | 'servers' | 'people'; value: number[]; onChange: (value: number[]) => void; error?: string }) {
     const { t } = useWords();
     const [typed, setTyped] = useState('');
     const [search, setSearch] = useState('');

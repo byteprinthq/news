@@ -22,7 +22,7 @@ final class Auto
     public function run(Collection $nodes, array $work, array $options, CarbonImmutable $now): void
     {
         $states = DB::table('newsx_nodes')->get()->keyBy('node_id');
-        $open = Note::query()->where('auto', true)
+        $open = Note::query()->where('auto', true)->where('kind', 'trouble')
             ->where(fn ($query) => $query->whereNull('solved_at')->orWhere(fn ($draft) => $draft->where('published', false)->whereNull('author_id')))->get();
         foreach ($open as $note) {
             // The panel sees again: what was only a guess goes, and what is still away gets a note of its own below. A guess somebody wrote on is a note like others.

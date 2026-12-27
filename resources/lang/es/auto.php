@@ -9,4 +9,6 @@ return [
     'back_unnamed' => 'El nodo vuelve a responder.',
     'title_blind' => 'Casi ningún nodo responde',
     'text_blind' => 'El panel no llega a casi ninguno de sus nodos. Todos dejaron de responder casi a la vez, así que quizá sea el propio panel el que no tiene red. Compruébalo antes de publicar.',
+    'cert_title' => 'El certificado de :name caduca pronto',
+    'cert_text' => 'Vale hasta el :date. Después los navegadores avisan a quien abra la página. Mira por qué no se renovó solo.',
 ];

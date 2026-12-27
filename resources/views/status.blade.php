@@ -1,4 +1,5 @@
 @php
+    use News\Address;
     use News\Markdown;
     use News\StatusPage;
     use News\Words;
@@ -8,11 +9,12 @@
     $time = fn (string $at, bool $day = false): string => StatusPage::time($at, $language, $day);
     $names = ['en' => 'English', 'ar' => 'العربية', 'de' => 'Deutsch', 'fr' => 'Français', 'es' => 'Español', 'ru' => 'Русский', 'zh-Hans' => '简体中文'];
     $tone = ['good' => 'good', 'trouble' => 'bad', 'away' => 'bad', 'work' => 'work', 'unknown' => 'none'];
+    $comma = $rtl ? '،' : ($language === 'zh-Hans' ? '、' : ',');
     $side = fn (string $one): string => $one === 'ar' ? 'rtl' : 'ltr';
     $percent = fn (?float $value): string => $value === null ? $say('no_data') : $say('percent', ['number' => StatusPage::number($value, $language)]);
     // First what is wrong now, then each node, and what is solved at the end.
     $solved = fn (array $note): bool => $note['solved'] || $note['over'];
-    $sections = array_filter(['troubles' => array_filter($page['troubles'], fn (array $note): bool => ! $solved($note)), 'work' => $page['work'], 'nodes' => $page['nodes'], 'news' => $page['news'], 'past' => array_filter($page['troubles'], $solved)]);
+    $sections = array_filter(['troubles' => array_filter($page['troubles'], fn (array $note): bool => ! $solved($note)), 'work' => $page['work'], 'nodes' => $page['things'], 'news' => $page['news'], 'past' => array_filter($page['troubles'], $solved)]);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $language }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
@@ -22,13 +24,14 @@
 <meta name="color-scheme" content="light dark">
 <title>{{ $say('title', ['name' => $name]) }}</title>
 <meta name="description" content="{{ $say("all.{$page['state']}") }}">
-<link rel="alternate" type="application/atom+xml" href="{{ url('/status/feed.atom') }}?lang={{ $language }}" title="{{ $say('feed') }}">
+<link rel="canonical" href="{{ Address::page($language) }}">
+<link rel="alternate" type="application/atom+xml" href="{{ Address::to('/status/feed.atom') }}?lang={{ $language }}" title="{{ $say('feed') }}">
 <style>{!! $style !!}</style>
 </head>
 <body>
 <main>
 <header>
-    <p class="name"><a href="{{ url('/') }}">{{ $name }}</a></p>
+    <p class="name"><a href="{{ Address::to('/') }}">{{ $name }}</a></p>
     <h1><span class="dot {{ $tone[$page['state']] }}"></span>{{ $say("all.{$page['state']}") }}</h1>
     @if ($intro !== '')<p class="intro"><bdi>{{ $intro }}</bdi></p>@endif
     <p class="quiet">{{ $say('measured') }} <time datetime="{{ $page['measured'] }}"><bdi>{{ $time($page['measured']) }}</bdi></time> <bdi>({{ config('app.timezone', 'UTC') }})</bdi></p>
@@ -38,10 +41,12 @@
 @if ($section === 'nodes')
 <section aria-labelledby="nodes">
     <h2 id="nodes">{{ $say('section.nodes') }}</h2>
-    @foreach ($page['nodes'] as $node)
+    @foreach (collect($page['things'])->groupBy('group') as $group => $things)
+    @if ($group !== '')<h3 class="group"><bdi>{{ $group }}</bdi></h3>@endif
+    @foreach ($things as $node)
     @php $count = count($node['days']); @endphp
     <div class="node">
-        <h3><bdi>{{ $node['name'] }}</bdi></h3>
+        @if ($group !== '')<h4><bdi>{{ $node['name'] }}</bdi></h4>@else<h3><bdi>{{ $node['name'] }}</bdi></h3>@endif
         <p class="state"><span class="dot {{ $tone[$node['state']] }}"></span>{{ $say("node.{$node['state']}") }}</p>
         <svg viewBox="0 0 {{ $count * 6 - 2 }} 32" preserveAspectRatio="none" role="img" aria-label="{{ $say('days', ['percent' => $percent($node['percent'])]) }}">
             @foreach ($node['days'] as $n => $day)
@@ -57,6 +62,7 @@
         <p class="scale quiet"><span>{{ $say('ago') }}</span><span>{{ $percent($node['percent']) }}</span><span>{{ $say('today') }}</span></p>
     </div>
     @endforeach
+    @endforeach
     <p class="legend quiet"><span><span class="dot good"></span>{{ $say('legend.good') }}</span><span><span class="dot bad"></span>{{ $say('legend.bad') }}</span><span><span class="dot work"></span>{{ $say('legend.work') }}</span><span><span class="dot none"></span>{{ $say('legend.none') }}</span></p>
 </section>
 @else
@@ -69,11 +75,12 @@
         $dot = $calm ? 'good' : ['trouble' => 'bad', 'work' => 'work', 'good' => 'good', 'info' => 'info'][$note['kind']];
     @endphp
     <article id="note-{{ $note['id'] }}">
-        <p class="state"><span class="dot {{ $dot }}"></span>{{ $words }}</p>
+        <p class="state"><span class="dot {{ $dot }}"></span>{{ $words }}@if ($note['tags'])<span class="tags">@foreach ($note['tags'] as $tag)<span><bdi>{{ $tag }}</bdi></span>@endforeach</span>@endif</p>
         <h3 lang="{{ $note['language'] }}" dir="{{ $side($note['language']) }}">{{ $note['title'] }}</h3>
         @if ($note['kind'] === 'work' && $note['start'] && $note['end'])
         <p class="when"><time datetime="{{ $note['start'] }}"><bdi>{{ $time($note['start']) }}</bdi></time> {{ $say('until') }} <time datetime="{{ $note['end'] }}"><bdi>{{ StatusPage::end($note['start'], $note['end'], $language) }}</bdi></time></p>
         @endif
+        @if ($note['about'])<p class="quiet">{{ $say('about') }} @foreach ($note['about'] as $n => $one)<bdi>{{ $one }}</bdi>@if ($n < count($note['about']) - 1){{ $comma }}@endif @endforeach</p>@endif
         @if ($note['updates'])
         <ol class="steps">
             @foreach ($note['updates'] as $one)
@@ -94,9 +101,23 @@
 
 @if (! $sections)<p class="empty">{{ $say('empty') }}</p>@endif
 
+@if ($guests)
+<section aria-labelledby="mail">
+    <h2 id="mail">{{ $say('guest.head') }}</h2>
+    <form class="mail card" method="post" action="{{ Address::to('/status/mail') }}?lang={{ $language }}">
+        <div>
+            <label for="email">{{ $say('guest.email') }}</label>
+            <div class="row"><input id="email" type="email" name="email" maxlength="191" autocomplete="email" dir="ltr" required><button type="submit">{{ $say('guest.ask') }}</button></div>
+            <p class="trap" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></p>
+            <p class="quiet">{{ $say('guest.about') }}</p>
+        </div>
+    </form>
+</section>
+@endif
+
 <footer>
-    <nav aria-label="{{ $say('language') }}">@foreach ($names as $code => $own)<a href="{{ url('/status') }}?lang={{ $code }}" lang="{{ $code }}" hreflang="{{ $code }}" @if ($code === $language) aria-current="true" @endif><bdi>{{ $own }}</bdi></a>@endforeach</nav>
-    <p><a href="{{ url('/status/feed.atom') }}?lang={{ $language }}">{{ $say('feed') }}</a> <a href="{{ url('/status/status.json') }}?lang={{ $language }}">JSON</a> <a href="{{ url('/') }}">{{ $say('panel') }}</a></p>
+    <nav aria-label="{{ $say('language') }}">@foreach ($names as $code => $own)<a href="{{ Address::to('/status') }}?lang={{ $code }}" lang="{{ $code }}" hreflang="{{ $code }}" @if ($code === $language) aria-current="true" @endif><bdi>{{ $own }}</bdi></a>@endforeach</nav>
+    <p><a href="{{ Address::to('/status/feed.atom') }}?lang={{ $language }}">{{ $say('feed') }}</a> <a href="{{ Address::to('/status/status.json') }}?lang={{ $language }}">JSON</a> <a href="{{ Address::to('/') }}">{{ $say('panel') }}</a></p>
 </footer>
 </main>
 </body>

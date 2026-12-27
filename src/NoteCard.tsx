@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import type { Card, Kind } from './api';
+import type { Card, Kind, Place } from './api';
+import { Countdown } from './Countdown';
 import { Markdown } from './Markdown';
 import { side, useWords } from './words';
 
@@ -39,8 +40,17 @@ export function Span({ start, end }: { start: string; end: string }) {
     );
 }
 
+export const Labels = ({ tags }: { tags: string[] }) =>
+    tags.length > 0 && (
+        <span className='newsx-tags'>
+            {tags.map((tag) => (
+                <bdi key={tag}>{tag}</bdi>
+            ))}
+        </span>
+    );
+
 /** One note in full. The same part shows it to people, in the list of everything, and in the preview while writing. */
-export function NoteCard({ note, unread, close }: { note: Card; unread?: boolean; close?: ReactNode }) {
+export function NoteCard({ note, unread, close }: { note: Card & { place?: Place }; unread?: boolean; close?: ReactNode }) {
     const { t } = useWords();
     const meaning = useMeaning();
 
@@ -50,7 +60,9 @@ export function NoteCard({ note, unread, close }: { note: Card; unread?: boolean
                 <p className='newsx-meaning'>
                     <Dot tone={tone(note)} />
                     {meaning(note)}
+                    {note.place === 'people' && <span className='newsx-quiet'>{t('to_you')}</span>}
                     {unread && <span className='newsx-new'>{t('new')}</span>}
+                    <Labels tags={note.tags} />
                 </p>
                 {close}
             </header>
@@ -60,6 +72,7 @@ export function NoteCard({ note, unread, close }: { note: Card; unread?: boolean
             {note.start && note.end && (
                 <p className='newsx-when'>
                     <Span start={note.start} end={note.end} />
+                    <Countdown note={note} />
                     {note.repeat !== 'none' && <span className='newsx-quiet'>{t(`repeat.${note.repeat}`)}</span>}
                 </p>
             )}

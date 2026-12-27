@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } f
 import { http, NamedIcon, PanelLink, Portal, toast, httpErrorToHuman, usePanelLocation, type SdkServer, type SlotComponentProps } from '@pterodactyl/sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base, nowQuery, signinQuery, type Card, type Shown } from './api';
+import { Countdown } from './Countdown';
+import { Loud, pressed, useLoud } from './Loud';
 import { Dot, NoteCard, tone, useMeaning } from './NoteCard';
 import { side, useWords, whenWorded } from './words';
 
@@ -17,6 +19,7 @@ export function LineText({ notes }: { notes: Card[] }) {
             <span className='newsx-line-title' lang={first.language} dir={side(first.language)}>
                 {first.title || '…'}
             </span>
+            <Countdown note={first} />
             {notes.length > 1 && (
                 <span className='newsx-line-more' dir='ltr'>
                     +{notes.length - 1}
@@ -129,7 +132,7 @@ function Line({ notes, close, place }: { notes: Card[]; close: (note: Card) => v
 }
 
 /** The end of a long page stays reachable under the line at the edge. A page that does not scroll is left alone. */
-function Room() {
+export function Room() {
     useEffect(() => {
         const { body, documentElement: root } = document;
         const before = body.style.paddingBottom;
@@ -187,7 +190,10 @@ function BarPart({ compact }: SlotComponentProps<undefined>) {
     const client = useQueryClient();
     const own = useRef<HTMLDivElement>(null);
     // On its own page everything can be read in full.
-    const notes = (data?.notes ?? []).filter((note) => !/^\/account\/news/.test(pathname) && isHere(note, pathname, server));
+    const here = (data?.notes ?? []).filter((note) => !/^\/account\/news/.test(pathname) && isHere(note, pathname, server));
+    const { banners, dialogs } = useLoud(here, !!data, pathname);
+    // Each note stands in one place at a time.
+    const notes = here.filter((note) => !banners.includes(note) && !dialogs.includes(note));
     const wantsBar = data?.line === 'top' && !compact;
     const free = useFree(own, wantsBar);
     const inBar = wantsBar && free >= 260;
@@ -204,6 +210,28 @@ function BarPart({ compact }: SlotComponentProps<undefined>) {
         void client.invalidateQueries({ queryKey: ['newsx', 'now'] });
     };
 
+    const heard = async (some: Shown[]) => {
+        const ids = some.map((note) => note.id);
+        ids.forEach((id) => pressed.add(id));
+        client.setQueriesData<typeof data>({ queryKey: ['newsx', 'now'] }, (old) => old && { ...old, notes: old.notes.filter((one) => !ids.includes(one.id) || !one.closable).map((one) => (ids.includes(one.id) ? { ...one, loud: 'no' as const } : one)) });
+        try {
+            await Promise.all(ids.map((id) => http.post(`${base}/notes/${id}/heard`)));
+        } catch (cause) {
+            // Taken back in the meantime: then there is nothing to say.
+            if ((cause as { response?: { status?: number } }).response?.status !== 404) toast.error(httpErrorToHuman(cause));
+        }
+        void client.invalidateQueries({ queryKey: ['newsx', 'now'] });
+    };
+
+    // When planned work begins or ends, what stands here is out of date. One clock for the nearest of these moments.
+    const next = Math.min(...(data?.notes ?? []).flatMap((note) => (note.kind === 'work' ? [note.start, note.end] : [])).map((at) => (at ? new Date(at).getTime() : 0)).filter((at) => at > Date.now()));
+    useEffect(() => {
+        if (next - Date.now() > 86_400_000) return;
+        const then = setTimeout(() => void client.invalidateQueries({ queryKey: ['newsx', 'now'] }), Math.max(0, next - Date.now()) + 1500);
+
+        return () => clearTimeout(then);
+    }, [next, client]);
+
     return (
         <div ref={own} className='newsx-bar' style={{ '--newsx-free': `${Math.min(free, 560)}px` } as React.CSSProperties}>
             {inBar && notes.length > 0 && <Line notes={notes} close={(note) => void close(note)} place='bar' />}
@@ -215,13 +243,14 @@ function BarPart({ compact }: SlotComponentProps<undefined>) {
                     </span>
                 )}
             </PanelLink>
-            {data && !inBar && notes.length > 0 && <Line notes={notes} close={(note) => void close(note)} place='edge' />}
+            <Loud banners={banners} dialogs={dialogs} onHeard={(some) => void heard(some)} />
+            {data && !inBar && notes.length > 0 && banners.length === 0 && <Line notes={notes} close={(note) => void close(note)} place='edge' />}
         </div>
     );
 }
 
 export function isHere(note: Shown, pathname: string, server?: string) {
-    return note.place === 'list' ? pathname === '/' : note.place === 'everywhere' || note.place === 'admins' ? true : !!server && !!note.servers?.includes(server);
+    return note.place === 'list' ? pathname === '/' : note.place === 'everywhere' || note.place === 'admins' || note.place === 'people' ? true : !!server && !!note.servers?.includes(server);
 }
 
 /** Beside the name of a server in the list: this one is concerned. */
@@ -234,7 +263,7 @@ function OnServerPart({ data: server }: SlotComponentProps<SdkServer>) {
     return note ? (
         <span className='newsx-root newsx-on' title={note.title}>
             <Dot tone={tone(note)} />
-            <span className='newsx-on-text'>{meaning(note)}</span>
+            {note.kind === 'work' && !note.over && note.end ? <Countdown note={note} /> : <span className='newsx-on-text'>{meaning(note)}</span>}
         </span>
     ) : null;
 }
