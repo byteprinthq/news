@@ -2,7 +2,7 @@
 
 Tell people what is new, what is planned and what is broken, right where they look anyway. A status page answers the question "is it down or is it me".
 
-Made by [Zrzur](https://zrzur.com), part of [Byteprint](https://github.com/byteprinthq): extensions and a new look for Pterodactyl v2.
+Made by [Zrzur](https://zrzur.com), part of [Bloxent](https://github.com/bloxent): extensions and a new look for Pterodactyl v2.
 
 ![The page News with trouble, planned work and good news](art/page.webp)
 
@@ -145,15 +145,15 @@ People the owner names get the page Write news.
 
 You need Pterodactyl v2.
 
-**In the panel.** Download the `.pteroext` file of the [newest release](https://github.com/byteprinthq/news/releases/latest). In the admin area open **Extensions**, press **Install**,
+**In the panel.** Download the `.pteroext` file of the [newest release](https://github.com/bloxent/news/releases/latest). In the admin area open **Extensions**, press **Install**,
 choose the file and tick **Enable after install**. For an update do the same with the newer file; the panel asks before it replaces the old one.
 
-**With one press.** Our free page [Byteprint](https://github.com/byteprinthq/byteprint#install) in the admin area lists all our extensions, installs and updates them, and goes back when
+**With one press.** Our page [Bloxent](https://github.com/bloxent/bloxent#install) in the admin area lists all our extensions, installs and updates them, and goes back when
 you do not like a version. You bring it into the panel once.
 
-**With one line.** [byp](https://github.com/byteprinthq/byteprint) is our free tool for the machine the panel runs on. It installs, updates and takes back:
+**With one line.** [blx](https://github.com/bloxent/bloxent) is our tool for the machine the panel runs on. It installs, updates and takes back:
 
-    byp install https://github.com/byteprinthq/news
+    blx install https://github.com/bloxent/news
 
 The panel's scheduler has to run (it does in the panel's own Docker image). Its queue worker asks the nodes and everything else you watch. Emails need it too, and the mail settings of the panel.
 
@@ -261,7 +261,7 @@ They write for everybody, or for the servers they own or share and the nodes and
 for administrators, for chosen people, and notes for servers, nodes or eggs that are not theirs, are not in their list and cannot be opened, changed or ended by them. The settings, the status page and the list of writers are for administrators only.
 
 The louder kinds and notes to chosen people are for administrators only. A note to chosen people is read by them and by the administrator who wrote it. Others do not find it in
-the list, by its number or in the activity log, which says only that there was one. It is no secret from whoever can read the database. When its writer's account is deleted or is no longer an administrator, the note ends in the following night. After a way back to News 1.0 (`byp undo`)
+the list, by its number or in the activity log, which says only that there was one. It is no secret from whoever can read the database. When its writer's account is deleted or is no longer an administrator, the note ends in the following night. After a way back to News 1.0 (`blx undo`)
 other administrators see in their list that there is such a note and who wrote it, but not what it says or for whom; nobody else sees it until you update again.
 
 Saved texts belong to whoever saved them. Shared ones can be used by all writers.
@@ -276,7 +276,7 @@ is in the panel's activity log.
 - The fields for date and time are the browser's own and look the way the browser is set. The date stands below again in the language of the panel.
 - Somebody with the panel open sees a new note within about two minutes, or when they come back to the window.
 - A dialog opens when a page is opened, never while somebody is typing on one. An administrator who looks at a server of somebody else is not stopped by the notes for it.
-- Version 1.0 knows no notes to chosen people. When you go back to it (`byp undo news`), readers do not get them, but other administrators find them in the list of
+- Version 1.0 knows no notes to chosen people. When you go back to it (`blx undo news`), readers do not get them, but other administrators find them in the list of
   notes. Remove these notes before you go back.
 - Repeats are every day, week or month. There is no "first Sunday of the month".
 - Times on the status page are in the time zone of the panel, because the page has no scripts. In the panel everybody reads their own time.
@@ -288,7 +288,7 @@ is in the panel's activity log.
 
 ## With Plans
 
-With the extension [Plans](https://github.com/byteprinthq/plans) you can close News for some eggs or servers. Notes written for servers, nodes or eggs are then not
+With the extension [Plans](https://github.com/bloxent/plans) you can close News for some eggs or servers. Notes written for servers, nodes or eggs are then not
 shown beside these servers in the list or on their pages; on the page News they can still be read. Notes for everybody are shown as before. Without Plans nothing
 changes.
 
@@ -300,7 +300,7 @@ with `https` and a certificate nobody signed counts as not answering.
 
 ## Remove it
 
-    byp remove news
+    blx remove news
 
 Notes, measurements and settings are deleted with it. When you switched it off first, the panel does not tell it that it is being removed. Then its tables stay:
 switch it on again before you remove it, or delete by hand `newsx_guest_letters`, `newsx_guests`, `newsx_texts`, `newsx_to`, `newsx_check_days`, `newsx_checks`, `newsx_days`, `newsx_nodes`, `newsx_people`, `newsx_letters`, `newsx_seen`, `newsx_updates` and
@@ -309,14 +309,14 @@ they belong to the panel. News 1.0 does not know the first six of these tables: 
 
 ## Build it yourself
 
-    byp dev
+    blx dev
 
 Tests: `node tests/markdown.mjs` needs nothing. `tests/units.php`, `tests/rules.php`, `tests/watch.php` and `tests/letters.php` run inside a test panel; their first lines say how. Not on a panel people
 use: they change settings for a moment.
 
 ## Made by Zrzur
 
-This is part of [Byteprint](https://github.com/byteprinthq), a volunteer project by [Zrzur](https://zrzur.com), the open-source group chat for friends and communities.
+This is part of [Bloxent](https://github.com/bloxent), a volunteer project by [Zrzur](https://zrzur.com), the open-source group chat for friends and communities.
 Questions and wishes: the issues here, or the [Zrzur server](https://zrzur.cc/zrzur).
 
 ## Licence
@@ -330,3 +330,5 @@ Questions and wishes: the issues here, or the [Zrzur server](https://zrzur.cc/zr
 - Parts that came from others keep their own licence. They are named in the file.
 
 The source is open to read; it is not "open source" in the sense of the Open Source Initiative, because of the third point.
+
+The line "Bloxent by Zrzur" has to stay visible. Where it is removed or hidden, the extensions of Bloxent stop until it is back. The panel, its servers and its files are not touched, and nothing is sent to us. Other changes to the code are allowed as the license says.

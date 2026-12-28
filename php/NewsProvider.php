@@ -16,6 +16,7 @@ final class NewsProvider extends ExtensionProvider
 {
     public function boot(): void
     {
+        Named::orStop($this->id(), $this->extensionPath());
         $this->loadExtensionTranslations();
         $this->loadExtensionViews();
         // What the activity log says about notes. The panel reads its own words from files, so ours are files beside them.
